@@ -1,5 +1,5 @@
 # npm ignore-scripts supply-chain hardening.
-# Rename to <PR-number>.added.toml (and add pr = <N>) when the PR is opened.
+pr = 3
 type = "added"
 area = "supply-chain"
 note = """

@@ -1,5 +1,5 @@
 # Lockfile-only exemption for the fragment presence check.
-# Rename to <PR-number>.changed.toml (and add pr = <N>) when the PR is opened.
+pr = 3
 type = "changed"
 area = "fragment-check"
 note = """
