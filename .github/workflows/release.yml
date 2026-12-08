@@ -3,7 +3,7 @@
 # Policy to settle when the first release is cut:
 #   1. Component tags (engine-vX.Y.Z) consume that component's fragments:
 #        python scripts/changelog.py build --part engine --version engine-vX.Y.Z
-#      then bot-commit the CHANGELOG.md update + fragment deletions to master
+#      then bot-commit the CHANGELOG.md update + fragment deletions to main
 #      ([skip ci]). The tag points at the pre-consumption commit — acceptable v1.
 #   2. Stack tags (vX.Y.Z) build the root digest:
 #        python scripts/changelog.py build --stack --version vX.Y.Z \

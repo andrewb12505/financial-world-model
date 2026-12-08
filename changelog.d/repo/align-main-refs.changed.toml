@@ -1,0 +1,8 @@
+# Aligns repo conventions/tooling with the baseline-branch rename master -> main.
+# Rename this file to <PR-number>.changed.toml when the PR is opened (numeric
+# filename requires a matching pr field).
+type = "changed"
+area = "conventions"
+note = """
+Renamed the stable-baseline references from `master` to `main` in AGENTS.md, the release workflow sketch, and the changelog tool's help text, matching the repository's actual default branch.
+"""
