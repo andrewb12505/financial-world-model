@@ -34,6 +34,8 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - Run artifacts are never committed: the project regenerates from seed + config (see technical_document.md §9). The exceptions are curated data: `scorecards/` and generated tables.
 - The leaderboard in `README.md` is generated between its markers — never hand-edit it.
 - **Personal LLM preferences live in `AGENTS.local.md`** — copy `AGENTS.local.md.example` to create it; the `*.local.md` gitignore pattern keeps such files local and uncommitted. They exist so personal tool/model choices and style notes never end up as edits to project-level guidance — `AGENTS.md` changes only through CODEOWNERS review, like any convention file.
+- **`CLAUDE.md` is a Claude Code compatibility shim, not a copy.** It `@`-imports `AGENTS.md` (the line `@AGENTS.md`) so Claude Code picks up project conventions without doubling context for harnesses that read both files. Claude-specific conventions may be appended to `CLAUDE.md`; `AGENTS.md` itself stays portable — no harness-specific syntax. Never sync it as a full copy.
+- **The repo deliberately ships no `CLAUDE.local.md` (and no example).** Claude Code's precedence system treats a personal `CLAUDE.local.md` as a `CLAUDE.md` and silently stops reading the team's `AGENTS.md` — no warning. Personal Claude Code preferences belong in user scope (`~/.claude/CLAUDE.md`); harness-agnostic personal preferences belong in `AGENTS.local.md` (gitignored).
 
 ## Commands
 
