@@ -1,0 +1,75 @@
+name: CI
+
+# Per-language validation chains from AGENTS.md ("Common command chains"),
+# minus dependency audits (run pre-commit / on demand for now). Once this
+# workflow has run on `main`, its jobs can be added as required status
+# checks in the Protect-main ruleset.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: engine (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: rustfmt
+        run: cargo fmt --check
+      - name: clippy (warnings as errors)
+        run: cargo clippy -- -D warnings
+      - name: tests
+        run: cargo test
+
+  exchange:
+    name: exchange (lint, build, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: exchange
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: exchange/package-lock.json
+      - name: install (exact lockfile)
+        run: npm ci
+      - name: lint
+        run: npm run lint
+      - name: build
+        run: npm run build
+      - name: tests
+        run: npm test
+
+  harness:
+    name: harness (packaging smoke)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: harness
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install (validates pyproject metadata)
+        run: python -m pip install -e .
+      - name: compile smoke
+        run: python -m compileall -q scripts
