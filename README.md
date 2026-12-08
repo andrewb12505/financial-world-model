@@ -1,3 +1,8 @@
+# Financial World Model
+
+*A fully simulated financial world for testing how large language models read
+markets and make decisions. No real money, no real accounts, no real markets.*
+
 > **⚠️ DISCLAIMER — SIMULATION ONLY. NOT FINANCIAL ADVICE.**
 >
 > **This project is an experimental research and educational simulation.** It explores how large language models (LLMs) interact with financial systems and markets within a fully simulated environment. No real money, brokerage accounts, or financial instruments are involved — and none are implied.
@@ -10,6 +15,80 @@
 
 ---
 
-# Financial World Model
-1. The What: A simulation attempting to as accurately as possible create a realistic simulated world focused on the worlds financial systems and theory.
-2. The Why: Curiosity without risking real money or creating financial accounts to test LLM capabilities on automating stock market interactions.
+## Leaderboard
+
+Financial-decision benchmark scores, one row per model. The table below is
+**generated** from merged scorecards between the markers — never edit it by
+hand.
+
+<!-- leaderboard:start -->
+
+*No scorecards yet. The leaderboard fills as benchmark runs are submitted —
+see [benchmark/README.md](benchmark/README.md) for the rubric and
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to submit a scorecard.*
+
+<!-- leaderboard:end -->
+
+## The question
+
+Managing money is one of the hardest tasks we can ask of a language model. It
+requires reading incomplete information, separating signal from noise, acting
+under uncertainty, and avoiding the behavioral traps that hurt real investors:
+selling winners too early, chasing losers, overtrading, following the crowd
+into the next big story.
+
+The real financial world is not a suitable place to test any of this. No one
+should discover whether a model can handle money by handing it money.
+
+This project asks one question: **can a language model navigate a realistic
+financial world, and make decisions that a careful investor would recognize as
+sound?**
+
+## How this project answers it
+
+It builds the world, hides the state, and keeps honest books. Three components,
+one per language:
+
+- **Engine** (Rust) — the simulated world: markets, companies, information
+  channels, and planted events. All hidden state lives inside the engine.
+  Every run is seeded and fully reproducible.
+- **Exchange** (TypeScript) — the only window a model gets: accounts, prices,
+  orders, and a public information feed. The model acts through this interface
+  and never sees the world directly.
+- **Harness** (Python) — the scorer: reads archived runs offline and grades
+  them against the benchmark rubric.
+
+Because the simulation is the ground truth — the world is generated and fully
+known to us — the benchmark can score more than outcomes. It can score whether
+the model actually *read* what was happening. The composite score has three
+factors: reading accuracy (30%), performance against a baseline (50%), and
+risk discipline (20%). The full rubric, including the versioned risk-behavior
+catalog, lives in [benchmark/README.md](benchmark/README.md).
+
+Scores measure performance inside a simulation. They are not evidence of
+real-world financial capability, and no score here should inform any decision
+with real money.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [financial_world_model.md](financial_world_model.md) | Design document — what the world simulates and why |
+| [technical_document.md](technical_document.md) | Technical document — how the system is built and operated |
+| [benchmark/README.md](benchmark/README.md) | The scoring rubric and benchmark spec |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute — toolchains, workflow, benchmark participation |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [AGENTS.md](AGENTS.md) | Project conventions — for human and AI contributors alike |
+
+## Contributing
+
+Contributions are welcome — code, documentation, benchmark scorecards, and
+issues. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security
+vulnerabilities through the process in [SECURITY.md](SECURITY.md), never
+through public issues.
+
+---
+
+Licensed under the [MIT License](LICENSE).
