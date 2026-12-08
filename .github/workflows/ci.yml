@@ -1,8 +1,12 @@
 name: CI
 
-# Per-language validation chains from AGENTS.md ("Common command chains"),
-# minus dependency audits (run pre-commit / on demand for now). Once this
-# workflow has run on `main`, its jobs can be added as required status
+# Per-language validation chains from AGENTS.md ("Common command chains") for
+# the non-Rust projects. The engine has its own workflow
+# (.github/workflows/engine.yml) so that each project's CI carries its own
+# concerns — Rust verification and the dependency-audit gate are deliberately
+# not part of this file.
+#
+# Once a workflow has run on `main`, its jobs can be added as required status
 # checks in the Protect-main ruleset.
 
 on:
@@ -18,24 +22,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  engine:
-    name: engine (fmt, clippy, test)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: engine
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - name: rustfmt
-        run: cargo fmt --check
-      - name: clippy (warnings as errors)
-        run: cargo clippy -- -D warnings
-      - name: tests
-        run: cargo test
-
   exchange:
     name: exchange (lint, build, test)
     runs-on: ubuntu-latest

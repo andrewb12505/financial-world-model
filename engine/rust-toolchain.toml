@@ -8,7 +8,7 @@
 # not just on one machine.
 #
 # `rustfmt` and `clippy` are pinned alongside because CI enforces both
-# (.github/workflows/ci.yml) and formatting/stable-lint behaviour is
+# (.github/workflows/engine.yml) and formatting/stable-lint behaviour is
 # toolchain-sensitive too.
 #
 # Bumping this is a deliberate act: update the channel here, then re-run
