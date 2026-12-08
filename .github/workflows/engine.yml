@@ -60,10 +60,14 @@ jobs:
           toolchain: ${{ steps.toolchain.outputs.channel }}
           components: rustfmt, clippy
 
-      # Caches the cargo registry and engine/target — this is what keeps
-      # config/test iteration fast. Its key already hashes Cargo.toml,
-      # Cargo.lock and rust-toolchain files, so bumping the pin or changing a
-      # dependency invalidates the cache on its own.
+      # Caches the cargo registry, engine/target, and $CARGO_HOME/bin — this is
+      # what keeps config/test iteration fast. Its key already hashes
+      # Cargo.toml, Cargo.lock and rust-toolchain files, so bumping the pin or
+      # changing a dependency invalidates the cache on its own.
+      #
+      # It must run BEFORE the cargo-deny install step below: the action
+      # snapshots $CARGO_HOME/bin at this point and strips only that snapshot
+      # when saving, so a binary placed here later is persisted.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: engine -> target
@@ -80,16 +84,33 @@ jobs:
       - name: tests
         run: cargo test
 
-      - name: doc
+      # `RUSTDOCFLAGS=-D warnings` promotes rustdoc diagnostics to build
+      # failures: an unresolved intra-doc link or a malformed doc comment breaks
+      # the build instead of scrolling past as a warning. Documentation here is
+      # generated from the source (cargo doc is the documented flow), so this is
+      # a cheap, high-leverage gate on doc quality. Failing doctests are
+      # already caught by `cargo test`, which runs them.
+      - name: doc (warnings as errors)
+        env:
+          RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps
 
       # Pinned to an exact release and checksum-verified rather than pulled
       # from a floating action or compiled from source: engine/deny.toml was
       # validated against 0.22.3, and a schema change in a future cargo-deny
       # should be a decision we make, not a surprise breakage on main.
+      #
+      # Installed into $CARGO_HOME/bin, which rust-cache persists (see the note
+      # on the cache step), and guarded so a cache hit skips the download
+      # entirely — that skip is where the wall-time saving comes from.
       - name: Install cargo-deny (pinned, checksum-verified)
         run: |
           set -euo pipefail
+          bin_dir="${CARGO_HOME:-$HOME/.cargo}/bin"
+          if command -v cargo-deny >/dev/null 2>&1; then
+            echo "cargo-deny restored from cache: $(cargo-deny --version)"
+            exit 0
+          fi
           version="0.22.3"
           asset="cargo-deny-${version}-x86_64-unknown-linux-musl"
           base="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}"
@@ -99,7 +120,9 @@ jobs:
           # checksum line has to be assembled before sha256sum will accept it.
           echo "$(cat "${RUNNER_TEMP}/${asset}.tar.gz.sha256")  ${RUNNER_TEMP}/${asset}.tar.gz" | sha256sum -c -
           tar xzf "${RUNNER_TEMP}/${asset}.tar.gz" -C "${RUNNER_TEMP}"
-          echo "${RUNNER_TEMP}/${asset}" >> "$GITHUB_PATH"
+          mkdir -p "${bin_dir}"
+          install -m 0755 "${RUNNER_TEMP}/${asset}/cargo-deny" "${bin_dir}/cargo-deny"
+          echo "${bin_dir}" >> "$GITHUB_PATH"
 
       # advisories (including `unmaintained`, which is what catches a dead
       # crate like bincode before it reaches a build), licenses, bans, sources.
