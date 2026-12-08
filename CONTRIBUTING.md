@@ -15,6 +15,11 @@ This project adopts the [Contributor Covenant](CODE_OF_CONDUCT.md). Conduct
 matters reach the maintainer via the contact address published there.
 Vulnerabilities do **not** go there — see [SECURITY.md](SECURITY.md).
 
+In issues, discussions, and pull requests, **professionalism and respect are
+expected of every participant, without exception**. This is our professional
+standard. Dialect and diction are welcome; how people are treated is what
+matters.
+
 ## Ways to contribute
 
 - **Code** — engine (Rust), exchange (TypeScript), harness (Python), repo tooling.
