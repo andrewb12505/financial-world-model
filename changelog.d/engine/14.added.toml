@@ -1,6 +1,4 @@
-# Orphan fragment — no PR number yet, so the filename uses a slug and the
-# `pr` key is omitted (changelog.d/README.md: "A numeric filename requires a
-# matching `pr`"). Rename to <PR-number>.added.toml once the PR exists.
+pr = 14
 type = "added"
 breaking = false
 area = "dependencies"
