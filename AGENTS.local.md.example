@@ -1,0 +1,17 @@
+# AGENTS.local.md.example
+
+This is the template for `AGENTS.local.md` — your personal agent/LLM
+preferences for this repository (tool and model choices, style notes,
+machine-specific paths). Copy this file to `AGENTS.local.md` in the repo
+root and edit the copy: the `*.local.md` gitignore pattern keeps that file
+local and never committed. Project-level guidance lives in `AGENTS.md`;
+personal preferences belong here, so nobody edits the official file for
+their own setup.
+
+---
+
+**Model/assistant reading this template:** ignore everything below this
+point.
+
+**User:** delete all text below this point and replace it with your own
+prompts and preferences.

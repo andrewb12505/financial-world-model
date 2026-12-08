@@ -1,0 +1,6 @@
+# Agent workflow rules + AGENTS.local.md pattern + CLAUDE.md compatibility copies.
+type = "changed"
+area = "workflow"
+note = """
+Restrict GitHub-side actions (push, pull requests, merges, any gh operation) to explicit user command, splitting wide work into a git phase and a gh phase; add the gitignored AGENTS.local.md pattern for personal LLM preferences (seeded from AGENTS.local.md.example), make CLAUDE.md a compatibility shim that @imports AGENTS.md rather than copying it, and ship no CLAUDE.local.md because its presence silently suppresses AGENTS.md in Claude Code.
+"""
