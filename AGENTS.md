@@ -58,7 +58,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 
 ### Harness (Python) — run from `harness/`
 
-- `python -m venv .venv` then install from `pyproject.toml`; run scripts as modules. Keep dependencies minimal — the harness talks to APIs and reads archives, nothing more.
+- Use **uv**: `uv sync` (creates `.venv` + installs from the committed `uv.lock`); run scripts with `uv run python -m scripts.<name>`. Python is pinned in `harness/.python-version` (3.12, matching `requires-python` and CI). Keep dependencies minimal — the harness talks to APIs and reads archives, nothing more; `uv.lock` is committed for reproducible installs.
 
 ### Docker
 
@@ -91,11 +91,9 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
   # exchange
   cd exchange && npm ci && npm run lint && npm run build && npm test && npm audit
 
-  # harness — deps minimal by design; install from pyproject.toml into the venv
-  cd harness && python -m venv .venv
-  # Windows: .venv\Scripts\activate · POSIX: source .venv/bin/activate
-  python -m pip install -e .
-  python -m scripts.<name>   # scripts run as modules
+  # harness — deps minimal by design; uv manages venv + lockfile
+  cd harness && uv sync --frozen   # plain `uv sync` after intentional dep changes
+  uv run python -m scripts.<name>   # scripts run as modules
   ```
 - **Feature branch → PR → merge** (one concern per branch; `main` merges only after human approval):
   ```bash

@@ -1,0 +1,7 @@
+# uv adoption for the harness project.
+# Rename to <PR-number>.added.toml (and add pr = <N>) when the PR is opened.
+type = "added"
+area = "tooling"
+note = """
+Adopted uv for the harness: `.python-version` pins CPython 3.12 (aligned with requires-python and CI), `uv.lock` is committed for reproducible installs (`uv sync --frozen` in CI), and the documented commands are now `uv sync` + `uv run python -m scripts.<name>`.
+"""
