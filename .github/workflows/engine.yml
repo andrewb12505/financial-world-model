@@ -1,0 +1,131 @@
+# Engine CI — the dedicated Rust verification workflow for `engine/`.
+#
+# Concerns are separated per project (AGENTS.md: "each codebase directory stays
+# language-pure"). `.github/workflows/ci.yml` covers the non-Rust projects;
+# this workflow owns everything Rust, including the dependency-audit gate that
+# ci.yml's header had explicitly deferred ("run pre-commit / on demand for
+# now").
+#
+# Toolchain pinning — `engine/rust-toolchain.toml` is the single source of
+# truth, so the channel is READ from that file rather than restated here.
+# Restating it is exactly what let the pin go decorative:
+# `dtolnay/rust-toolchain@stable` defaults its `toolchain` input to `stable`
+# and never reads `rust-toolchain.toml`, so CI would install whatever stable
+# happened to be current that day, ignoring the pin entirely.
+#
+# `@master` plus an explicit `toolchain` input is the action's documented way
+# to pin an exact version. Encoding the version in the action ref instead
+# (`@1.100.0`) cannot express 1.100.1 — the action repo publishes branches per
+# minor (`1.100`) and per `.0` patch (`1.100.0`) only, with no patch-level
+# branches beyond that.
+name: engine
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: engine (rust verification + supply chain)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the pinned toolchain from rust-toolchain.toml
+        id: toolchain
+        run: |
+          channel=$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -1)
+          if [[ -z "$channel" ]]; then
+            echo "::error::no channel found in engine/rust-toolchain.toml"
+            exit 1
+          fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "Pinned toolchain: $channel"
+
+      # Order matters: rust-cache keys off the active rustc version, so the
+      # toolchain must be selected before the cache is restored.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          components: rustfmt, clippy
+
+      # Caches the cargo registry, engine/target, and $CARGO_HOME/bin — this is
+      # what keeps config/test iteration fast. Its key already hashes
+      # Cargo.toml, Cargo.lock and rust-toolchain files, so bumping the pin or
+      # changing a dependency invalidates the cache on its own.
+      #
+      # It must run BEFORE the cargo-deny install step below: the action
+      # snapshots $CARGO_HOME/bin at this point and strips only that snapshot
+      # when saving, so a binary placed here later is persisted.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine -> target
+
+      - name: rustfmt
+        run: cargo fmt --check
+
+      # `--all-targets` widens the lint past the library and binary to tests
+      # and examples. The full verification pass is deliberately the stricter
+      # of the two, and the golden determinism suite lives under tests/.
+      - name: clippy (warnings as errors)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: tests
+        run: cargo test
+
+      # `RUSTDOCFLAGS=-D warnings` promotes rustdoc diagnostics to build
+      # failures: an unresolved intra-doc link or a malformed doc comment breaks
+      # the build instead of scrolling past as a warning. Documentation here is
+      # generated from the source (cargo doc is the documented flow), so this is
+      # a cheap, high-leverage gate on doc quality. Failing doctests are
+      # already caught by `cargo test`, which runs them.
+      - name: doc (warnings as errors)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps
+
+      # Pinned to an exact release and checksum-verified rather than pulled
+      # from a floating action or compiled from source: engine/deny.toml was
+      # validated against 0.22.3, and a schema change in a future cargo-deny
+      # should be a decision we make, not a surprise breakage on main.
+      #
+      # Installed into $CARGO_HOME/bin, which rust-cache persists (see the note
+      # on the cache step), and guarded so a cache hit skips the download
+      # entirely — that skip is where the wall-time saving comes from.
+      - name: Install cargo-deny (pinned, checksum-verified)
+        run: |
+          set -euo pipefail
+          bin_dir="${CARGO_HOME:-$HOME/.cargo}/bin"
+          if command -v cargo-deny >/dev/null 2>&1; then
+            echo "cargo-deny restored from cache: $(cargo-deny --version)"
+            exit 0
+          fi
+          version="0.22.3"
+          asset="cargo-deny-${version}-x86_64-unknown-linux-musl"
+          base="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}"
+          curl -sSfL -o "${RUNNER_TEMP}/${asset}.tar.gz" "${base}/${asset}.tar.gz"
+          curl -sSfL -o "${RUNNER_TEMP}/${asset}.tar.gz.sha256" "${base}/${asset}.tar.gz.sha256"
+          # The published .sha256 is a bare digest with no filename, so the
+          # checksum line has to be assembled before sha256sum will accept it.
+          echo "$(cat "${RUNNER_TEMP}/${asset}.tar.gz.sha256")  ${RUNNER_TEMP}/${asset}.tar.gz" | sha256sum -c -
+          tar xzf "${RUNNER_TEMP}/${asset}.tar.gz" -C "${RUNNER_TEMP}"
+          mkdir -p "${bin_dir}"
+          install -m 0755 "${RUNNER_TEMP}/${asset}/cargo-deny" "${bin_dir}/cargo-deny"
+          echo "${bin_dir}" >> "$GITHUB_PATH"
+
+      # advisories (including `unmaintained`, which is what catches a dead
+      # crate like bincode before it reaches a build), licenses, bans, sources.
+      # Policy lives in engine/deny.toml.
+      - name: cargo deny
+        run: cargo deny check
