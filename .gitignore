@@ -1,6 +1,9 @@
 # Local Agent Files.
 .pi/
 
+# Personal agent/LLM preferences — never committed (see AGENTS.local.md.example).
+*.local.md
+
 # Run artifacts are never committed — the project regenerates from seed + config
 # (technical_document.md §9).
 runs/

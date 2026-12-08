@@ -25,6 +25,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - **AI co-authorship transparency.** Commits made with AI assistance follow the normal co-authoring flow — the `Co-Authored-By:` trailer emitted by the AI tool. If a model/tool has no such trailer, substitute the co-authored-by field with a note that "this commit was made with AI assistance." Either way, readers should always be able to tell whether a commit involved AI — transparency over ambiguity.
 - **PR human verification.** `.github/PULL_REQUEST_TEMPLATE.md` carries a human-verification attestation section (AI use + tool/model, manual review of AI-generated changes, whole-diff read, fragment status). **Agents and LLMs preparing a PR must leave that section blank** — the human author completes it manually as a personal attestation; an agent may draft the other sections. A PR whose verification section is untouched is not ready for review, and reviewers should send it back.
 - **CODEOWNERS.** `.github/CODEOWNERS` declares the human accountable per area — convention files (`AGENTS.md`, the design/technical docs, `changelog.d/`, `scripts/`, `.github/`) get dedicated owner lines because they encode internal preferences, and drift there causes workflow inconsistency. `require_code_owner_review` is enabled in the Protect-main ruleset; the owner's bypass-actor entry keeps solo merges working. When collaborators join, give them ownership of their component area.
+- **GitHub-side actions fire only on explicit user command.** Agents may prepare branches, commit, and validate locally — then stop. `git push`, pull requests, merges, and any other `gh` operation happen only when the user asks. Wide work is split into phases: finish the git phase (commits + validation), let the driver review the branch at their leisure, then fire the gh phase (push → PR → merge) on command. No unsolicited PRs.
 
 ## Documentation workflow
 
@@ -32,6 +33,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - **Rust documentation follows cargo's built-in flow:** write doc comments in the source (`///` on items, `//!` on modules and the crate root) and generate the API docs with `cargo doc`. Code documentation lives with the code, not in separate hand-maintained files — update it in the same change as the code it describes.
 - Run artifacts are never committed: the project regenerates from seed + config (see technical_document.md §9). The exceptions are curated data: `scorecards/` and generated tables.
 - The leaderboard in `README.md` is generated between its markers — never hand-edit it.
+- **Personal LLM preferences live in `AGENTS.local.md`** — copy `AGENTS.local.md.example` to create it; the `*.local.md` gitignore pattern keeps such files local and uncommitted. They exist so personal tool/model choices and style notes never end up as edits to project-level guidance — `AGENTS.md` changes only through CODEOWNERS review, like any convention file.
 
 ## Commands
 
