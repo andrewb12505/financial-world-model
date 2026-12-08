@@ -1,0 +1,8 @@
+# Orphan fragment for the pre-first-commit baseline (slug filename → 'pr' key omitted).
+type = "added"
+breaking = false
+area = "baseline"
+note = """
+Initialize the monorepo baseline: README risk disclaimer, design + technical docs, MIT license, and the engine (Rust), exchange (TypeScript/Fastify), harness (Python), and benchmark scaffolds — plus the changelog convention (changelog.d/ fragments + scripts/changelog.py) and its CI gates.
+"""
+refs = []

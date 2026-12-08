@@ -1,0 +1,38 @@
+# Changelog fragment gate — every PR (AGENTS.md "Changelog & versioning",
+# technical_document.md §10/§10.1).
+#
+# NOTE: the `skip-changelog` label must exist in the repo's issue-label settings —
+# GitHub labels are not versioned in git; create it once after the first publish.
+name: changelog-fragments
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fragments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch base branch
+        run: git fetch origin "+${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate fragment schemas
+        run: python scripts/changelog.py validate
+
+      - name: Check fragment presence
+        run: |
+          if [[ "${{ contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}" == "true" ]]; then
+            echo "skip-changelog label present — skipping presence check."
+          else
+            python scripts/changelog.py check --base "origin/${{ github.base_ref }}"
+          fi

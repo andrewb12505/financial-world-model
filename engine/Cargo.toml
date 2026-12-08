@@ -1,0 +1,11 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2021"
+description = "Financial World Model simulation engine — all hidden state, in memory; publishes only whitelisted artifacts"
+license = "MIT"
+
+# Dependency surface is deliberately minimal (AGENTS.md). CI enforces
+# `cargo fmt` and `cargo clippy -- -D warnings` (technical_document.md §10).
+
+[dependencies]

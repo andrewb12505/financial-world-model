@@ -1,0 +1,149 @@
+# AGENTS.md — Conventions & Expectations
+
+Guidance for everyone working in this monorepo, human or AI agent. Read alongside `technical_document.md` (how the system is built and operated) and `financial_world_model.md` (what the simulation models).
+
+## What this repo is
+
+- `financial_world_model.md` — the design doc: world tiers, entities, mechanics.
+- `technical_document.md` — the technical doc: stack, boundaries, protocols, security, testing, scoring, leaderboard.
+- `engine/` — Rust simulation engine (all hidden state, in memory).
+- `exchange/` — TypeScript (Fastify) mock exchange: public mirror, accounts, REST API, UI.
+- `harness/` — Python scoring harness (separate project; runs offline against archives and the exchange API).
+- `benchmark/` — benchmark code and config: golden prompt, golden config, and the scoring rubric (mirrored in `benchmark/README.md` from technical_document.md §11).
+- `changelog.d/` — per-subproject changelog fragments (TOML), aggregated by `scripts/changelog.py` into per-part and root `CHANGELOG.md` files.
+- `scripts/` — repo maintenance tooling (stdlib Python only; not part of any codebase).
+- `config/` — injected run configuration (`world.toml`, `arena.toml`); read-only at runtime.
+- `scorecards/` — curated benchmark scorecards, one JSON per model.
+- `runs/` — local run archives; **gitignored, never committed**.
+
+## Git conventions
+
+- **Branches are named after the feature or issue they work against** — e.g. `feat/exchange-accounts-api`, `fix/engine-replay-diff`, `docs/leaderboard-contract`. Type prefixes are optional but recommended; keep names short and kebab-case.
+- **`master` is the stable baseline.** All work happens on separate branches; a branch merges into `master` **only once approved by a human**. No direct commits to `master` for ongoing work.
+- **One concern per branch** — don't mix unrelated changes; it keeps review and rollback clean.
+- Commit style (general standard): imperative-mood subject line, details in the body; small focused commits over big blobs.
+- **AI co-authorship transparency.** Commits made with AI assistance follow the normal co-authoring flow — the `Co-Authored-By:` trailer emitted by the AI tool. If a model/tool has no such trailer, substitute the co-authored-by field with a note that "this commit was made with AI assistance." Either way, readers should always be able to tell whether a commit involved AI — transparency over ambiguity.
+
+## Documentation workflow
+
+- `financial_world_model.md` (design) and `technical_document.md` (technical) are the source-of-truth docs — updated **only when a decision is settled**, never let them drift ahead of agreement.
+- **Rust documentation follows cargo's built-in flow:** write doc comments in the source (`///` on items, `//!` on modules and the crate root) and generate the API docs with `cargo doc`. Code documentation lives with the code, not in separate hand-maintained files — update it in the same change as the code it describes.
+- Run artifacts are never committed: the project regenerates from seed + config (see technical_document.md §9). The exceptions are curated data: `scorecards/` and generated tables.
+- The leaderboard in `README.md` is generated between its markers — never hand-edit it.
+
+## Commands
+
+### Engine (Rust) — run from `engine/`
+
+| Command | Purpose |
+|---|---|
+| `cargo build` | compile |
+| `cargo test` | tests, including the golden determinism suite |
+| `cargo fmt` | formatting — run before every commit |
+| `cargo clippy -- -D warnings` | lints — CI enforces, keep it clean |
+| `cargo doc --no-deps --open` | generate API docs from doc comments — the documentation flow (see Documentation workflow) |
+| `cargo audit` | dependency vulnerability audit |
+
+### Exchange (TypeScript) — run from `exchange/`
+
+| Command | Purpose |
+|---|---|
+| `npm ci` | install exact lockfile versions (never drift the lockfile by accident) |
+| `npm run build` | compile |
+| `npm test` | tests |
+| `npm run lint` | ESLint — CI enforces |
+| `npm audit` | dependency vulnerability audit |
+
+### Harness (Python) — run from `harness/`
+
+- `python -m venv .venv` then install from `pyproject.toml`; run scripts as modules. Keep dependencies minimal — the harness talks to APIs and reads archives, nothing more.
+
+### Docker
+
+- `docker compose up` — default stack: engine + exchange + postgres.
+- `docker compose --profile observability up` — adds Prometheus + Grafana.
+- `docker compose up --build -d` — rebuild images and start the stack detached (dev-loop entry point).
+- `docker compose logs -f <service>` — tail `engine` / `exchange` / `postgres` logs.
+- `docker compose ps` — container status.
+- `docker compose down` — stop and remove the stack's containers; add `--volumes` only when you intend to discard compose-defined volumes (run archives live there).
+- Config is **immutable during a run**: edit `config/*.toml` before startup; there is no hot reload, by design.
+
+### GitHub CLI (`gh`) — repo, PR, and release flow
+
+| Command | Purpose |
+|---|---|
+| `gh auth status` | Verify auth — output masks tokens; never paste raw tokens anywhere |
+| `gh repo create financial-world-model --source . --remote origin --push` | First publish: create the GitHub repo, wire `origin`, push the baseline (choose `--private` / `--public` per visibility) |
+| `gh pr create --fill` | Open a PR from the current branch — title/body derived from the commit messages |
+| `gh pr checks --watch` | Follow the PR's CI status until it completes |
+| `gh run list` / `gh run watch` | Inspect and follow GitHub Actions runs |
+| `gh release create vX.Y.Z --generate-notes` | Cut a release after tagging — on tag, CI pushes pinned images to GHCR (technical_document.md §10) |
+
+### Common command chains
+
+- **Pre-commit validation (mirrors CI — technical_document.md §10):**
+  ```bash
+  # engine (from repo root)
+  cd engine && cargo fmt && cargo clippy -- -D warnings && cargo test && cargo audit  # audit needs network
+
+  # exchange
+  cd exchange && npm ci && npm run lint && npm run build && npm test && npm audit
+
+  # harness — deps minimal by design; install from pyproject.toml into the venv
+  cd harness && python -m venv .venv
+  # Windows: .venv\Scripts\activate · POSIX: source .venv/bin/activate
+  python -m pip install -e .
+  python -m scripts.<name>   # scripts run as modules
+  ```
+- **Feature branch → PR → merge** (one concern per branch; `master` merges only after human approval):
+  ```bash
+  git checkout -b feat/<name>
+  # ... work, validate with the chain above, then ...
+  python scripts/changelog.py validate && python scripts/changelog.py check --base master
+  git push -u origin feat/<name>
+  gh pr create --fill
+  gh pr checks --watch
+  ```
+- **Default stack dev loop:**
+  ```bash
+  docker compose up --build -d
+  docker compose logs -f exchange   # or engine / postgres
+  docker compose down               # teardown
+  ```
+- **Release:**
+  ```bash
+  git tag vX.Y.Z && git push origin vX.Y.Z   # CI builds + pushes GHCR images (§10)
+  gh release create vX.Y.Z --generate-notes
+  ```
+
+## Code conventions
+
+**Rust (engine)**
+- `rustfmt` formatting; clippy-clean with warnings as errors.
+- No `unwrap()` in runtime paths — proper error handling; panics in the engine break soak runs.
+- **All randomness is seeded.** Never use a global/unseeded RNG in the engine — the single-RNG-stream principle (design §1.14.9) is what makes every run reproducible.
+
+**TypeScript (exchange)**
+- Strict mode; ESLint clean.
+- Fastify JSON-schema validation on **every** route; parameterized SQL only.
+- Never log secrets or tokens; error responses must not leak internal state (design §2.5 applies to error paths too).
+
+**Python (harness)**
+- Type hints where practical; small focused scripts over frameworks.
+
+**General**
+- The observability contract (design §2.5) is inviolate in code: the engine publishes only whitelisted artifacts; ingestion rejects unknown fields.
+- Each codebase directory stays language-pure: `engine/` = Rust code + config only; `exchange/` = npm packages + TypeScript only; `harness/` = Python code + agentic-interface/LLM-connector config only; `benchmark/` = benchmark code/config only.
+- Tests accompany code changes; the golden determinism tests must pass before anything merges.
+- New published ports, dependencies, or schema changes: discuss before adding — the stack is deliberately lean.
+
+## Changelog & versioning
+
+- **One fragment per PR.** Every user-facing change adds a TOML fragment to `changelog.d/<area>/` — `engine` | `exchange` | `harness` | `benchmark` | `repo` (cross-cutting: config, scripts, scorecards) — named `<PR>.<type>.toml` with `type` ∈ added/changed/deprecated/removed/fixed/security. Schema: `changelog.d/TEMPLATE.toml`; full rules: `changelog.d/README.md`. Exempt: docs-only PRs (markdown outside `benchmark/`) and `.github/**`-only PRs; override: the `skip-changelog` label (create it in repo settings after first publish — labels are not versioned in git).
+- **Contract cross-references.** PRs touching the published engine↔exchange feed (§4.1) add cross-referenced fragments in both `changelog.d/engine/` and `changelog.d/exchange/` (`refs = ["contract:…"]`).
+- **Version derivation.** Component bumps: any `breaking` → major, non-breaking `added` → minor, else patch. Config changes move `config_version` in the file itself (technical_document.md §3.3) — the fragment records it; patch-level for the stack. Benchmark changes move the `benchmark_spec`/`catalog_version`/`prompt_version` axes — rubric-level changes are major and stand alone: they invalidate score comparability (noted in the stack digest) but never force a stack major. Stack releases are digests: major if engine/exchange broke since the last stack tag, minor if any `added`, patch if config/fixed-only.
+- **Lifecycle.** PR → CI gate (`python scripts/changelog.py validate` + `check --base …`) → component tag consumes that part's fragments into `<part>/CHANGELOG.md` → stack release digests into the root `CHANGELOG.md` → `gh release create`. `build --dry-run` previews without consuming.
+
+## Security summary
+
+Details in technical_document.md §6. The short version: localhost-bind by default; secrets via environment/docker-secrets only; audits and scans run in CI; the engine container is distroless with zero published ports. Security is first-class here even though the system is a private simulator — process parity with real practice is the point.

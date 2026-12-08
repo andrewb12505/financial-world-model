@@ -1,0 +1,6 @@
+# Local Agent Files.
+.pi/
+
+# Run artifacts are never committed — the project regenerates from seed + config
+# (technical_document.md §9).
+runs/
