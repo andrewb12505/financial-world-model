@@ -1,0 +1,102 @@
+# cargo-deny policy for the simulation engine.
+#
+# Scope: supply-chain policy for `engine/` only. The engine is the sole Rust
+# crate in the monorepo (exchange/ is TypeScript, harness/ is Python), so this
+# config lives beside the manifest it governs and cargo-deny discovers it as
+# <cwd>/deny.toml when run from `engine/`.
+#
+# Validated against cargo-deny 0.22.3. That version strictly rejects unknown
+# keys and out-of-vocabulary values, so a typo here fails loudly rather than
+# silently disabling a check — verified by probing a bogus key.
+#
+# Run locally:   cd engine && cargo deny check
+# Run in CI:     .github/workflows/engine.yml (deny job)
+
+[graph]
+# `targets` is deliberately left unset so the dependency graph covers every
+# platform a crate in the tree can build for, not just the distroless Linux
+# image the engine ships as (technical_document.md §6). Narrowing to a single
+# triple would hide target-specific dependencies and their advisories.
+
+[advisories]
+# These are SCOPE selectors, not lint levels — the vocabulary is
+# ["all", "workspace", "transitive", "none"]. "all" covers workspace members
+# and the full transitive tree.
+#
+# `unmaintained` is the check that matters most here: it flags crates the
+# ecosystem considers dead. That is exactly the bincode failure mode — the
+# crate's final release was a tombstone (`compile_error!`), and `cargo add
+# bincode` still resolves to it. An advisory database entry is the only
+# systematic way to catch that class of problem before it reaches a build.
+unmaintained = "all"
+unsound = "all"
+
+# Lint levels for these two are ["allow", "warn", "deny"].
+# A yanked version must never enter the lockfile: yanking is how a publisher
+# signals a broken or compromised release, and resolving to one anyway
+# converts that signal into a silent downgrade.
+yanked = "deny"
+
+# Empty on purpose. Every entry here is a standing exemption that outlives the
+# reason for it, and ignored advisories still print a note rather than failing.
+# Add an entry only with a `reason` and a removal condition.
+ignore = []
+
+[licenses]
+# Project license is MIT (engine/Cargo.toml). This list is the permissive
+# core we accept without review.
+#
+# Copyleft is deliberately ABSENT. GPL and LGPL are not allowed here, so a
+# dependency that is *only* copyleft fails the check and forces an explicit
+# human decision about attribution and licensing obligations rather than
+# passing silently. That is the intended boundary, not an oversight.
+#
+# Multi-licensed crates are unaffected by this: a crate published as
+# "MIT OR Apache-2.0 OR LGPL-2.1-or-later" satisfies the check on MIT, so we
+# take it under the permissive terms and inherit no copyleft obligation.
+# (r-efi is exactly this case in the current tree — verified: the licenses
+# check passes with LGPL absent from this list.)
+#
+# This list is deliberately TIGHT: it contains the licenses actually present
+# in the validated dependency tree and nothing more. cargo-deny emits a
+# `license-not-encountered` warning for every allowance no crate uses, and a
+# standing allowance for a license nothing has invoked yet is an exemption
+# waiting to outlive its justification. Growing this list is a deliberate,
+# reviewed act: when a new dependency needs a license, the check fails, the
+# license is named here, and the reason is recorded in the commit.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "Unicode-3.0",
+]
+
+# Confidence needed to infer a license from file *contents* when a crate ships
+# no machine-readable expression. The default (0.8) is kept: raising it makes
+# inference fail more often, which surfaces crates as "Unlicensed" and fails
+# the check for the wrong reason.
+confidence-threshold = 0.8
+
+[bans]
+# "warn", not "deny". Duplicate versions of the same crate are normal in a
+# Rust tree — proc-macro and build-time crates in particular (serde_derive and
+# thiserror-impl each pin their own `syn`) legitimately coexist at two
+# versions. That is a compile-time-only duplication with no runtime effect,
+# unlike the `rand_core` 0.9/0.10 split, which IS a real determinism hazard
+# (two incompatible `RngCore` traits in one tree). `deny` here would train us
+# to add exemptions; `warn` keeps the signal visible without blocking.
+multiple-versions = "warn"
+
+# No `version = "*"` requirements, ever. An unbounded requirement makes the
+# lockfile the only thing holding a build together, which defeats reproducible
+# builds — the property the golden determinism suite depends on.
+wildcards = "deny"
+
+[sources]
+# Only crates.io. Any git or alternative-registry dependency is a deliberate
+# act and must be added here explicitly, so an unreviewed source cannot
+# quietly enter the graph.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

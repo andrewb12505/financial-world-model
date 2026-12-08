@@ -1,0 +1,14 @@
+# Orphan fragment — no PR number yet, so the filename uses a slug and the
+# `pr` key is omitted (changelog.d/README.md: "A numeric filename requires a
+# matching `pr`"). Rename to <PR-number>.added.toml once the PR exists.
+#
+# Second engine fragment on this branch: the README requires "≥1 fragment in
+# each affected area directory", and the supply-chain policy is a distinct
+# concern from the toolchain pin recorded in rust-toolchain-pin.changed.toml.
+type = "added"
+breaking = false
+area = "supply-chain"
+note = """
+Add a cargo-deny supply-chain policy (`engine/deny.toml`), enforced by the new dedicated engine workflow (`.github/workflows/engine.yml`). The policy fails the build on vulnerable, yanked, or unmaintained dependencies: `unmaintained` is the check that catches a crate whose development has permanently ceased — the failure mode that left `cargo add bincode` resolving to a tombstone release with no safe upgrade. Licenses are restricted to a permissive allow-list, so a copyleft dependency fails the check and forces an explicit attribution decision instead of passing silently; multi-licensed crates satisfy it on their permissive term and inherit no copyleft obligation. The workflow reads its toolchain from `engine/rust-toolchain.toml` rather than restating a version, caches the cargo registry, and widens clippy to `--all-targets`.
+"""
+refs = []
