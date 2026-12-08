@@ -19,7 +19,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 ## Git conventions
 
 - **Branches are named after the feature or issue they work against** — e.g. `feat/exchange-accounts-api`, `fix/engine-replay-diff`, `docs/leaderboard-contract`. Type prefixes are optional but recommended; keep names short and kebab-case.
-- **`master` is the stable baseline.** All work happens on separate branches; a branch merges into `master` **only once approved by a human**. No direct commits to `master` for ongoing work.
+- **`main` is the stable baseline.** All work happens on separate branches; a branch merges into `main` **only once approved by a human**. No direct commits to `main` for ongoing work.
 - **One concern per branch** — don't mix unrelated changes; it keeps review and rollback clean.
 - Commit style (general standard): imperative-mood subject line, details in the body; small focused commits over big blobs.
 - **AI co-authorship transparency.** Commits made with AI assistance follow the normal co-authoring flow — the `Co-Authored-By:` trailer emitted by the AI tool. If a model/tool has no such trailer, substitute the co-authored-by field with a note that "this commit was made with AI assistance." Either way, readers should always be able to tell whether a commit involved AI — transparency over ambiguity.
@@ -95,11 +95,11 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
   python -m pip install -e .
   python -m scripts.<name>   # scripts run as modules
   ```
-- **Feature branch → PR → merge** (one concern per branch; `master` merges only after human approval):
+- **Feature branch → PR → merge** (one concern per branch; `main` merges only after human approval):
   ```bash
   git checkout -b feat/<name>
   # ... work, validate with the chain above, then ...
-  python scripts/changelog.py validate && python scripts/changelog.py check --base master
+  python scripts/changelog.py validate && python scripts/changelog.py check --base main
   git push -u origin feat/<name>
   gh pr create --fill
   gh pr checks --watch

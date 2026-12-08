@@ -369,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("validate", help="schema-validate all fragments")
 
     checker = sub.add_parser("check", help="fragment-presence check for a diff")
-    checker.add_argument("--base", help="base ref for a three-dot diff (e.g. origin/master)")
+    checker.add_argument("--base", help="base ref for a three-dot diff (e.g. origin/main)")
     checker.add_argument("--files", help="comma-separated changed files (overrides git)")
     checker.add_argument("--added-fragments", help="comma-separated added changelog.d/ paths")
     checker.add_argument("--skip", action="store_true", help="skip-changelog label override")
