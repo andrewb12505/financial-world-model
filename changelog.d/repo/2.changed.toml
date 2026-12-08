@@ -1,6 +1,5 @@
 # Aligns repo conventions/tooling with the baseline-branch rename master -> main.
-# Rename this file to <PR-number>.changed.toml when the PR is opened (numeric
-# filename requires a matching pr field).
+pr = 2
 type = "changed"
 area = "conventions"
 note = """
