@@ -43,12 +43,18 @@ AI-generated ones?**
 - [ ] No — stop here; this PR is not ready for review
 - [ ] Yes
 
-**How did you verify?** *(free form — reviewers read this field first)*
+**What does this PR change, and how did you verify it?** *(free form —
+reviewers read this field first)*
 
-Signals reviewers look for — answer in your own words, not by echoing these:
+First, describe the diff in your own words — this substantiates the review
+claim and gives the reviewer a direct pointer to check against:
 
-- **Read the actual hunks.** The *Files changed* tab, hunk by hunk — "I read
-  every hunk in `engine/src/…`" beats "I reviewed it."
+- the **primary focus** of the PR;
+- what was **changed or added**, and **which files** it lives in;
+- **why this is the solution you accepted** (what you considered, or rejected).
+
+Then — the signals reviewers look for (hints, not scripts):
+
 - **Checked against something.** The decision or issue it implements, the
   AGENTS.md convention, the doc it mirrors, the test output — name the
   reference you measured the diff against.
@@ -77,6 +83,7 @@ Your answer:
 applies, or why the label fits)*:
 
 > **For reviewers:** conversation on this PR is expected to be human-to-human.
-> Field 2's free-form answer is your entry point — follow up on whatever is
-> vague. An attestation that can't be interrogated is a checkbox, not a
-> review.
+> Field 2 is your entry point: check the description against *Files changed* —
+> it should match; if it doesn't, that's your first question. Then follow up on
+> whatever is vague. An attestation that can't be interrogated is a checkbox,
+> not a review.
