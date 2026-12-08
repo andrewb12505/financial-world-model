@@ -5,7 +5,54 @@ edition = "2024"
 description = "Financial World Model simulation engine — all hidden state, in memory; publishes only whitelisted artifacts"
 license = "MIT"
 
-# Dependency surface is deliberately minimal (AGENTS.md). CI enforces
-# `cargo fmt` and `cargo clippy -- -D warnings` (technical_document.md §10).
+# Dependency baseline (feat/engine-dependency-baseline). The surface is
+# deliberately lean (AGENTS.md) — every crate maps to a spec requirement:
+#
+#   serde / serde_json / toml  — data contracts: artifact envelopes, hash
+#                                manifests, run registry (§4); TOML config
+#                                ingestion, fail-fast (§3.3)
+#   rmp-serde                  — reproducible binary artifacts (replay
+#                                snapshots, run archives); replaces bincode
+#                                (3.0.0 is a tombstone release)
+#   rand / rand_chacha / rand_distr — single seeded RNG stream per world
+#                                seed (design §1.14.9); no unseeded RNG
+#   tera                       — artifact templating (§2, §5), autoescaping ON
+#   sha2 / hmac / subtle       — SHA-256 manifests + HMAC-signed artifacts
+#                                (§3.1, §4.3); constant-time compares
+#   ureq                       — blocking engine→exchange batch pushes;
+#                                publish-only v1, no async runtime, no inbound
+#   thiserror / anyhow         — typed errors in lib, context in main only;
+#                                no unwrap() in runtime paths (AGENTS.md)
+#   tracing / tracing-subscriber — structured JSON logs, tick-scoped (§8)
+#   prometheus                 — in-process metrics registry (§8); transport
+#                                deferred to the inbound-networking branch
+#
+# Dev tooling: proptest (determinism properties), criterion (soak-ladder
+# benchmarks), insta (artifact snapshot tests), tempfile (scratch dirs).
+#
+# CI enforces `cargo fmt` and `cargo clippy -- -D warnings` (technical_document.md §10).
 
 [dependencies]
+anyhow = "1.0.105"
+hmac = "0.13.0"
+prometheus = "0.14.0"
+rand = "0.10.4"
+rand_chacha = "0.10.0"
+rand_distr = "0.6.0"
+rmp-serde = "1.3.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+subtle = "2.6.1"
+tera = "2.4.0"
+thiserror = "2.0.21"
+toml = "1.2.3"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
+ureq = "3.6.0"
+
+[dev-dependencies]
+criterion = "0.8.2"
+insta = "1.49.0"
+proptest = "1.12.0"
+tempfile = "3.27.0"

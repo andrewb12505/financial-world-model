@@ -1,0 +1,8 @@
+pr = 14
+type = "added"
+breaking = false
+area = "dependencies"
+note = """
+Declare the engine's dependency baseline: serde/serde_json/toml for the data contracts (artifact envelopes, hash manifests, run registry, TOML config ingestion), rmp-serde for reproducible binary artifacts (replacing bincode, whose 3.0.0 release is a tombstone), rand/rand_chacha/rand_distr for the single seeded RNG stream, tera for artifact templating, sha2/hmac/subtle for manifest hashes and signed artifacts, ureq for blocking engine→exchange batch pushes (publish-only v1: no async runtime, no inbound listener), thiserror/anyhow for error handling, and tracing/tracing-subscriber plus prometheus for structured JSON logging and the in-process metrics registry. Dev tooling: proptest, criterion, insta, tempfile. Every crate maps to a spec requirement documented in the engine/Cargo.toml header.
+"""
+refs = []
