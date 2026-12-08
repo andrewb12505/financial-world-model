@@ -1,5 +1,5 @@
 # uv adoption for the harness project.
-# Rename to <PR-number>.added.toml (and add pr = <N>) when the PR is opened.
+pr = 5
 type = "added"
 area = "tooling"
 note = """
