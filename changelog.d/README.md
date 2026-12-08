@@ -25,7 +25,10 @@ changelog.d/
   slug, with the `pr` key omitted (TOML has no `null`). A numeric filename
   requires a matching `pr`. The `type` field must match the filename.
 - **Every PR that changes behavior** adds ≥1 fragment in each affected area directory.
-  Exempt: docs-only PRs (markdown outside `benchmark/`) and `.github/**`-only PRs.
+  Exempt: docs-only PRs (markdown outside `benchmark/`), `.github/**`-only PRs, and
+  lockfile-only diffs (`package-lock.json`, `Cargo.lock`, `poetry.lock`, `uv.lock`,
+  `pnpm-lock.yaml`, `yarn.lock`) — a pure dependency bump is not a behavior change;
+  mixed PRs still need fragments for their code changes.
   Escape hatch: the `skip-changelog` label (create it in repo settings after first
   publish — GitHub labels are not versioned in git).
 - **Schema:** `type`, `note` required; `pr` (int), `breaking`, `area`, `refs` optional.

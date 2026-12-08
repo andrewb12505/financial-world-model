@@ -1,0 +1,7 @@
+# Lockfile-only exemption for the fragment presence check.
+pr = 3
+type = "changed"
+area = "fragment-check"
+note = """
+Lockfile-only diffs (package-lock.json, pnpm-lock.yaml, yarn.lock, Cargo.lock, poetry.lock, uv.lock) are now exempt from the changelog fragment presence check — a pure dependency version bump is not a user-facing behavior change; mixed PRs still require fragments for their code changes.
+"""

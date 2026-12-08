@@ -1,0 +1,7 @@
+# npm ignore-scripts supply-chain hardening.
+pr = 3
+type = "added"
+area = "supply-chain"
+note = """
+Added `.npmrc` with `ignore-scripts=true` so npm never executes dependency install scripts — closing the postinstall-script vector used by registry worms. Build, lint, and tests verified unaffected.
+"""

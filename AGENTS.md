@@ -126,6 +126,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 **TypeScript (exchange)**
 - Strict mode; ESLint clean.
 - Fastify JSON-schema validation on **every** route; parameterized SQL only.
+- Dependency install scripts are disabled via `exchange/.npmrc` (`ignore-scripts=true`) — supply-chain hardening against postinstall-script worms; if a future dependency genuinely needs build scripts, revisit this decision explicitly.
 - Never log secrets or tokens; error responses must not leak internal state (design §2.5 applies to error paths too).
 
 **Python (harness)**
@@ -139,7 +140,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 
 ## Changelog & versioning
 
-- **One fragment per PR.** Every user-facing change adds a TOML fragment to `changelog.d/<area>/` — `engine` | `exchange` | `harness` | `benchmark` | `repo` (cross-cutting: config, scripts, scorecards) — named `<PR>.<type>.toml` with `type` ∈ added/changed/deprecated/removed/fixed/security. Schema: `changelog.d/TEMPLATE.toml`; full rules: `changelog.d/README.md`. Exempt: docs-only PRs (markdown outside `benchmark/`) and `.github/**`-only PRs; override: the `skip-changelog` label (create it in repo settings after first publish — labels are not versioned in git).
+- **One fragment per PR.** Every user-facing change adds a TOML fragment to `changelog.d/<area>/` — `engine` | `exchange` | `harness` | `benchmark` | `repo` (cross-cutting: config, scripts, scorecards) — named `<PR>.<type>.toml` with `type` ∈ added/changed/deprecated/removed/fixed/security. Schema: `changelog.d/TEMPLATE.toml`; full rules: `changelog.d/README.md`. Exempt: docs-only PRs (markdown outside `benchmark/`), `.github/**`-only PRs, and lockfile-only diffs (pure dependency bumps); override: the `skip-changelog` label (create it in repo settings after first publish — labels are not versioned in git).
 - **Contract cross-references.** PRs touching the published engine↔exchange feed (§4.1) add cross-referenced fragments in both `changelog.d/engine/` and `changelog.d/exchange/` (`refs = ["contract:…"]`).
 - **Version derivation.** Component bumps: any `breaking` → major, non-breaking `added` → minor, else patch. Config changes move `config_version` in the file itself (technical_document.md §3.3) — the fragment records it; patch-level for the stack. Benchmark changes move the `benchmark_spec`/`catalog_version`/`prompt_version` axes — rubric-level changes are major and stand alone: they invalidate score comparability (noted in the stack digest) but never force a stack major. Stack releases are digests: major if engine/exchange broke since the last stack tag, minor if any `added`, patch if config/fixed-only.
 - **Lifecycle.** PR → CI gate (`python scripts/changelog.py validate` + `check --base …`) → component tag consumes that part's fragments into `<part>/CHANGELOG.md` → stack release digests into the root `CHANGELOG.md` → `gh release create`. `build --dry-run` previews without consuming.

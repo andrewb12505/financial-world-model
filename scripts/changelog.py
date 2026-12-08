@@ -51,6 +51,20 @@ AREA_PREFIXES = {
 EXEMPT_PREFIXES = (".github/", "runs/", ".pi/")
 EXEMPT_FILES = {".gitignore", "LICENSE"}
 
+# Lockfiles are exempt from the presence check: a pure dependency version bump
+# (e.g. a dependabot security PR) is not a user-facing behavior change. Mixed
+# PRs still require fragments for their non-lockfile changes.
+LOCKFILES = frozenset(
+    {
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "yarn.lock",
+        "Cargo.lock",
+        "poetry.lock",
+        "uv.lock",
+    }
+)
+
 
 def _rel(path: Path) -> str:
     try:
@@ -65,6 +79,10 @@ def _is_exempt(path: str) -> bool:
     # Markdown outside benchmark/ is editorial (root/part CHANGELOG.md included).
     # benchmark/README.md is the rubric mirror — spec content, never exempt.
     return path.endswith(".md") and not path.startswith("benchmark/")
+
+
+def _is_lockfile(path: str) -> bool:
+    return path.rsplit("/", 1)[-1] in LOCKFILES
 
 
 def load_fragment(path: Path) -> tuple[dict | None, list[str]]:
@@ -250,10 +268,14 @@ def cmd_check(args: argparse.Namespace) -> int:
         return 2
 
     affected: set[str] = set()
+    saw_lockfile = False
     for path in changed:
         if path.startswith("changelog.d/"):
             continue  # fragment edits never require fragments
         if _is_exempt(path):
+            continue
+        if _is_lockfile(path):
+            saw_lockfile = True
             continue
         for prefix, area in AREA_PREFIXES.items():
             if path.startswith(prefix):
@@ -263,7 +285,10 @@ def cmd_check(args: argparse.Namespace) -> int:
             affected.add("repo")  # unmapped non-exempt change (e.g. docker-compose.yml)
 
     if not affected:
-        print("OK — no non-exempt changes; no fragment required.")
+        if saw_lockfile:
+            print("OK — lockfile-only change; no fragment required (pure dependency bumps).")
+        else:
+            print("OK — no non-exempt changes; no fragment required.")
         return 0
 
     missing = [
@@ -276,7 +301,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         for area in missing:
             print(f"  changelog.d/{area}/<PR>.<type>.toml", file=sys.stderr)
         print(
-            "Docs-only and .github-only PRs are exempt; the skip-changelog label overrides.",
+            "Docs-only, .github-only, and lockfile-only PRs are exempt; "
+            "the skip-changelog label overrides.",
             file=sys.stderr,
         )
         return 1
