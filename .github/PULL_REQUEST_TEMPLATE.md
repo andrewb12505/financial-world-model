@@ -3,12 +3,14 @@ Contributors AND AI agents preparing this PR:
 
 The "Human verification" section below MUST be completed manually by a
 person before this PR is ready for review. Agents/LLMs: you may draft the
-Summary, but do NOT fill in, check, or pre-answer anything in the Human
-verification section — leave it blank for the human author (AGENTS.md,
-"PR human verification").
+Summary, but leave the Human verification section blank for the human
+author (AGENTS.md — "PR human verification"). A PR whose verification
+section is untouched is not ready for review; reviewers send it back.
 
-A PR whose verification section is untouched is not ready for review;
-reviewers are expected to send it back.
+Intent of this section: confirm that a human actually engaged with the
+changes — it is not a checklist of right-sounding answers. The prompts
+point at what reviewers look for; the best answers come from doing the
+thing they describe, in your own words.
 -->
 
 ## Summary
@@ -17,23 +19,64 @@ reviewers are expected to send it back.
 
 ## Human verification
 
-<!-- Required — complete by hand. These answers are the author's personal
-     attestation; blank or unchecked = not ready for review. -->
+### 1 · AI assistance
 
-1. **Did you use AI assistance on this PR?**
-   - [ ] Yes — tool/model(s): `_______________________`
-   - [ ] No
+**Did you use AI assistance on this PR?**
 
-2. **If yes: did you manually review and verify all AI-generated changes?**
-   - [ ] Yes — how you verified (read the diff, ran tests, spot-checked, …): `_______________________`
-   - [ ] N/A — no AI assistance
+- [ ] No
+- [ ] Yes — one line per tool used, in exactly this format:
 
-3. **Did you personally read this entire diff before requesting review?**
-   - [ ] Yes
+`Model: <name & version> (local | API | hosted) · Tool: <harness/editor>`
 
-4. **Changelog fragment added, or does this PR qualify for an exemption / `skip-changelog` label?**
-   - [ ] Yes
+Example: `Model: Qwen3-Coder (local) · Tool: pi`
+
+> **Model ≠ tool.** Name the model that produced the code and the tool that
+> ran it as separate facts. Tool names don't pin a model — a coding agent can
+> front any model, including custom endpoints — so "I used X-code" alone
+> doesn't tell a reviewer what actually wrote the diff.
+
+### 2 · Manual review & verification
+
+**Did you manually review and verify the changes in this PR — especially any
+AI-generated ones?**
+
+- [ ] No — stop here; this PR is not ready for review
+- [ ] Yes
+
+**How did you verify?** *(free form — reviewers read this field first)*
+
+Signals reviewers look for — answer in your own words, not by echoing these:
+
+- **Read the actual hunks.** The *Files changed* tab, hunk by hunk — "I read
+  every hunk in `engine/src/…`" beats "I reviewed it."
+- **Checked against something.** The decision or issue it implements, the
+  AGENTS.md convention, the doc it mirrors, the test output — name the
+  reference you measured the diff against.
+- **Ran something.** Command + result, not vibes.
+- **Caught something.** A correction you made is the strongest evidence a real
+  review happened — say what it was.
+- **For AI code specifically:** where could a plausible-looking hallucination
+  hide in this diff, and where did you look hardest?
+
+Your answer:
+
+### 3 · Whole-diff read
+
+- [ ] I personally read this entire diff before requesting review.
+
+### 4 · Changelog fragment
+
+**Pick exactly one:**
+
+- [ ] A fragment was added: `changelog.d/<area>/<PR>.<type>.toml`
+- [ ] No fragment — this PR qualifies for an exemption (docs-only outside
+      `benchmark/`, `.github/**`-only, lockfile-only) or carries the
+      `skip-changelog` label
+
+**Reasoning / details** *(free form — which areas changed, which exemption
+applies, or why the label fits)*:
 
 > **For reviewers:** conversation on this PR is expected to be human-to-human.
-> Treat the answers above as the author's attestation, not boilerplate — ask
-> follow-ups that a checkbox cannot answer.
+> Field 2's free-form answer is your entry point — follow up on whatever is
+> vague. An attestation that can't be interrogated is a checkbox, not a
+> review.
