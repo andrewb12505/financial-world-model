@@ -1,0 +1,44 @@
+# Changelog — engine
+
+Notable changes to the **engine** component, edited directly under
+`[Unreleased]`.
+
+Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semver.org)
+(breaking → major, non-breaking addition → minor, else patch).
+
+## [Unreleased]
+
+### Added
+
+- Deterministic RNG (`rng`): master seed → SHA-256-derived ChaCha8 key →
+  addressed `(domain, entity)` sub-streams. Same seed always reproduces the
+  same values, independent of entity count or draw order. Known-answer
+  vectors cross-checked against an independent from-spec ChaCha8.
+- Baseline ingest (`baseline`): loads `config/v1/*.parquet` (Nasdaq hourly
+  bars through the 2026-12-09 close) with fail-fast schema/value validation;
+  strips the `.US` ticker suffix; parsed data is immutable.
+- Schema §2–§5 as hidden state: `market` (`TickerState`, `HourlyBar`,
+  `IntradayProfile`), `corp` (`CorpState`, filings, sectors), `politics`
+  (`PoliticsState`, `GovState`, contracts), `events` (`EventRecord`,
+  `MediaItem`). §1 and §6 are deferred.
+- Calibration (`calibration`): winsorized daily drift/volatility, market
+  beta and intraday volume/variance profile from 2026 baseline history.
+- Observation boundary (`public`): sealed `Publishable` trait; separate
+  public view types with no internal ids; `as_of` disclosure timing.
+- `World::initialize`: every baseline ticker enters round 1 as a listed,
+  tradable corporation at its final real close; state fingerprint for
+  determinism tests.
+- Time (`clock`): canonical UTC `SimTime`, hourly 24-hour clock (events and
+  media at any hour), Nasdaq session calendar, Warsaw→UTC baseline mapping.
+- `config/world.toml` run configuration (seed, calibration, initial
+  conditions); unknown keys rejected.
+- `clippy.toml` determinism guards: bans `HashMap`/`HashSet`, entropy-seeded
+  and ad-hoc RNGs, and `SystemTime::now`.
+- Tests: unit tests, golden determinism suite with pinned fingerprint,
+  baseline-ingest fidelity, visibility boundary, and an opt-in real-data
+  test (`cargo test --release --test real_baseline -- --ignored`).
+
+### Changed
+
+- `serde_json` built with `float_roundtrip` so published floats parse back
+  bit-exactly.

@@ -1,3 +1,63 @@
-//! Engine entry point (world initialization lands in the next change).
+//! Engine entry point: load config and baseline, initialize the world, and
+//! report a run summary.
+//!
+//! Usage: `engine [CONFIG]` (default: `$FWM_CONFIG`, then
+//! `config/world.toml`).
 
-fn main() {}
+use anyhow::{Context, Result};
+use engine::baseline::Baseline;
+use engine::config::WorldConfig;
+use engine::world::{World, calibration_summary};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+use tracing::info;
+
+fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .json()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
+    let config_path: PathBuf = std::env::args_os()
+        .nth(1)
+        .or_else(|| std::env::var_os("FWM_CONFIG"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("config/world.toml"));
+    let cfg = WorldConfig::load(&config_path)
+        .with_context(|| format!("loading {}", config_path.display()))?;
+
+    let started = Instant::now();
+    let baseline = Arc::new(
+        Baseline::load_dir(&cfg.baseline_dir)
+            .with_context(|| format!("loading baseline from {}", cfg.baseline_dir.display()))?,
+    );
+    info!(
+        files = baseline.source_files().len(),
+        rows = baseline.rows(),
+        tickers = baseline.series().len(),
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        "baseline loaded"
+    );
+
+    let started = Instant::now();
+    let world = World::initialize(baseline, &cfg).context("initializing world")?;
+    let state = world.state();
+    let (calibrated, fallback) = calibration_summary(state);
+    info!(
+        seed = cfg.seed.0,
+        day0 = %world.day0(),
+        now = %state.now,
+        round = state.round,
+        corporations = state.corps.len(),
+        calibrated,
+        fallback,
+        fingerprint = %world.fingerprint_hex()?,
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        "world initialized"
+    );
+    Ok(())
+}

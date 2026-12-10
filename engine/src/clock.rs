@@ -50,6 +50,13 @@ impl Date {
         Some(Self { year, month, day })
     }
 
+    /// Compile-time-checked constructor for literal dates in the crate.
+    /// Panics during const evaluation (i.e. fails the build) if invalid.
+    pub(crate) const fn ymd(year: i32, month: u8, day: u8) -> Self {
+        assert!(month >= 1 && month <= 12 && day >= 1 && day <= 31);
+        Self { year, month, day }
+    }
+
     pub fn year(self) -> i32 {
         self.year
     }
