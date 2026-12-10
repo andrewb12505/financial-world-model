@@ -70,6 +70,7 @@ The golden prompt and golden config files land here as the benchmark spec is pre
 
   Worked example: random median +2%, buy-and-hold +10%, oracle +60%, model +18%. The model scores 50 + 50 × (18 − 10) / (60 − 10) = **58**, meaning it beat passive investing by 16% of the way to the oracle.
   - Metrics with natural bounds (accuracy, share of documents correctly discounted) need no anchors.
+  - Anchors replace any need to simulate other investors' market reactions just to have something to score against.
   - Anchors also catch broken scoring: a model that ties the random trader is a signal to check the scoring first.
   - Because anchors are recomputed per run, scores stay comparable across rubric versions and world seeds.
 - Every average is reported with its spread and individual runs (§11.2).

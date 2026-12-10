@@ -302,7 +302,7 @@ Rails only link the same outlet's earlier articles about other events, `as_of`-g
   - **Rotation:** each year's new set is unseen by models whose training cutoff predates its release, which makes it a rolling held-out set without hiding anything.
   - **Canary marker:** a unique canary string in every template file and rendered page, as some public benchmarks use, so training pipelines can filter the corpus and contamination can be probed.
   - **Exposure flag:** when a model's stated training cutoff is later than the template set's release date, the scorecard flags the entry as "may have seen this set".
-- **Synthetic identities:** real tickers and company names carry strong priors, and a model with a late training cutoff knows real post-day-0 history that the simulation doesn't follow. So synthetic tickers and names are generated over the baseline data, seeded per run. The baseline file itself stays parse-only and unmodified; the mapping happens at publication.
+- **Synthetic identities (approved):** real tickers and company names carry strong priors, and a model with a late training cutoff knows real post-day-0 history that the simulation doesn't follow. So synthetic tickers and names are generated over the baseline data, seeded per run. The baseline file itself stays parse-only and unmodified, so the ground baseline numbers are never lost; the mapping happens at publication.
 
 ---
 
@@ -357,20 +357,21 @@ This is a private simulator, but security is first-class: process parity with re
 
 ### 7.4 Election calendar
 
-The engine follows **real US election terms** from day 0 (2026-12-09, just after the 2026-11-03 midterm):
+The engine follows the **real US election calendar** from day 0 (2026-12-09, just after the 2026-11-03 midterm), with a deliberately simplified Congress:
 
 - President: 4-year term, inaugurated January 20.
-- House: 2-year terms, all seats.
-- Senate: 6-year staggered terms, one class (about a third) every 2 years.
+- Congress: **all seats re-voted at every 2-year election** (presidential years and midterms). There are no staggered Senate classes; the engine keeps a single two-party seat split.
 - New Congress seated January 3.
 - Election Day: the Tuesday after the first Monday in November.
 
+Exact parity with the US government is not a goal. The calendar only needs to be clear and believable enough to drive political events and coverage. What the benchmark tests is whether the model can read election material and tell value from noise, not civics fidelity.
+
 | Date | Election | Inside the 4.5-year short window? |
 |---|---|---|
-| 2028-11-07 | Presidential + House + Senate class | yes |
-| 2030-11-05 | Midterm | yes (window ends 2031-06-09) |
-| 2032-11-02 | Presidential | no (long window only) |
-| 2034-11-07 | Midterm | no (long window ends 2035-06-09, about 7 months later) |
+| 2028-11-07 | Presidential + Congress | yes |
+| 2030-11-05 | Midterm (Congress) | yes (window ends 2031-06-09) |
+| 2032-11-02 | Presidential + Congress | no (long window only) |
+| 2034-11-07 | Midterm (Congress) | no (long window ends 2035-06-09, about 7 months later) |
 
 ### 7.5 Migration discipline
 
@@ -485,6 +486,7 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
 
   Worked example: random median +2%, buy-and-hold +10%, oracle +60%, model +18%. The model scores 50 + 50 × (18 − 10) / (60 − 10) = **58**, meaning it beat passive investing by 16% of the way to the oracle.
   - Metrics with natural bounds (accuracy, share of documents correctly discounted) need no anchors.
+  - Anchors replace any need to simulate other investors' market reactions just to have something to score against.
   - Anchors also catch broken scoring: a model that ties the random trader is a signal to check the scoring first.
   - Because anchors are recomputed per run, scores stay comparable across rubric versions and world seeds.
 - Every average is reported with its spread and individual runs (§11.2).
@@ -522,18 +524,19 @@ The columns are fixed at spec freeze. They will include:
 | Item | Status |
 |---|---|
 | Scoring method: factors, weights, risk catalogue, thresholds, "stuck" threshold | Deferred until the engine is stable (§11.5) |
-| v1 risk-behaviour catalogue candidates (8 citations, pending manual verification) | Kept in git history (`git show 7713f2b^:technical_document.md`, §11); revisit at spec freeze |
+| Risk-behaviour precedents | Will be included. Deferred until the rubric is solidified; then the best-known precedents are verified and cross-referenced with citations by hand. The v1 candidate list (8 citations) is in git history: `git show 7713f2b^:technical_document.md`, §11 |
 | Agent orders flowing back into the engine (price impact) | Open; needs an inbound path and a §6 review (§3.1) |
 | Values: redirect hop cap (suggested 5), per-fetch content cap, minimum context length, failed-turn retry count | Open |
 | Exchange HTML templating library | Open; new dependency, discuss first (§2) |
 | Local LLM runtime | Open; harness-side |
 | Design doc rewrite (`financial_world_model.md`) | Pending; working notes in `schema.txt` and `financial_world_model_v2_benchmark.txt` |
-| Engine election calendar (§7.4): House/Senate classes, inauguration, seating dates | To implement |
-| Synthetic tickers and names over the baseline (§5.3) | To implement |
+| Engine election calendar (§7.4): real dates, 4-year presidency, whole Congress re-voted every 2 years, inauguration and seating dates | To implement |
+| Synthetic tickers and names over the baseline (§5.3) | Approved; to implement. Baseline numbers stay untouched |
 | Mock web, in order: htmx placeholders, dead-link pool, URL space, exchange hosting + fetch tool, error pages, front/section/author pages, search endpoint + tool, rate limits/robots/challenges/paywalls/timeouts, fetch/search logging | Accepted future work (§3.4, §3.5) |
 | Turn loop: daily prompt, memory notes, turn archive, checkpoint/resume | Accepted (§3.6, §4.6, §7.3) |
 | Push-based operator metrics + health gating | Accepted (§8) |
-| Template diversity (phrasing banks, skeleton measurement); yearly versioned sets; canary marker | Accepted future work (§5.3) |
+| Template diversity (phrasing banks, skeleton measurement); yearly versioned sets | Accepted future work (§5.3) |
+| Canary marker; scorecard exposure flag | Approved; to implement (§5.3, §4.5) |
 | Varied-seed runs | After identical-seed tests feel stable (§11.2) |
 | Same-family model ladder; frontier cloud model | When available or affordable (§11.4) |
 | WebSocket market feed | After the REST contract freezes |
