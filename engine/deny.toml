@@ -40,7 +40,14 @@ yanked = "deny"
 # Empty on purpose. Every entry here is a standing exemption that outlives the
 # reason for it, and ignored advisories still print a note rather than failing.
 # Add an entry only with a `reason` and a removal condition.
-ignore = []
+ignore = [
+    # chrono is unmaintained, but the engine never uses it: it arrives only
+    # through parquet -> arrow-array (date/time array types). The engine reads
+    # Parquet with the column reader and does its own date math (src/clock.rs).
+    # Remove when parquet/arrow drop chrono, or when parquet is built without
+    # its `arrow` feature.
+    { id = "RUSTSEC-2026-0543", reason = "transitive via parquet/arrow; engine does not use chrono" },
+]
 
 [licenses]
 # Project license is MIT (engine/Cargo.toml). This list is the permissive
