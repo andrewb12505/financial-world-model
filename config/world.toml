@@ -6,9 +6,9 @@
 # Master seed. Same seed + same config + same baseline = bit-identical world.
 seed = 20261210
 
-# Baseline Parquet directory (relative to this file): Nasdaq hourly bars
-# through the 2026-12-09 close, which is simulation day 0.
-baseline_dir = "v1"
+# Baseline dataset (relative to this file), versioned like the template set:
+# Nasdaq hourly bars through the 2026-12-09 close, which is simulation day 0.
+baseline_dir = "baseline/v1"
 # Tera templates for every published document (see engine::newsroom): one
 # versioned template set, with its manifest in set.toml.
 templates_dir = "templates/v1"

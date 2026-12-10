@@ -11,7 +11,7 @@
 //!
 //! | layer | module | role |
 //! |---|---|---|
-//! | baseline | [`baseline`] | real Nasdaq hourly history (`config/v1`), parsed once, immutable |
+//! | baseline | [`baseline`] | real Nasdaq hourly history (`config/baseline/v1`), parsed once, immutable |
 //! | §2 market & pricing | [`market`] (+ [`calibration`]) | `TickerState`, `HourlyBar`, intraday profile |
 //! | §3 corporate | [`corp`] (+ [`sectors`], [`private`]) | `CorpState`, filings, sectors grouped by co-movement |
 //! | §4 politics & government | [`politics`] | `PoliticsState`, `GovState`, contracts |

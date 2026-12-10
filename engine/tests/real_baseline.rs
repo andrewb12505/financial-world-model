@@ -1,4 +1,4 @@
-//! Checks against the real `config/v1` baseline (≈12.5M rows). Ignored by
+//! Checks against the real `config/baseline/v1` baseline (≈12.5M rows). Ignored by
 //! default because it needs the committed data and takes a while in debug
 //! builds. Run with:
 //!
@@ -24,7 +24,7 @@ fn load() -> (WorldConfig, Arc<Baseline>) {
 }
 
 #[test]
-#[ignore = "needs config/v1 (~210 MB); run with --release -- --ignored"]
+#[ignore = "needs config/baseline/v1 (~210 MB); run with --release -- --ignored"]
 fn real_baseline_initializes_deterministically() {
     let (cfg, b) = load();
     assert_eq!(b.rows(), 12_468_639);

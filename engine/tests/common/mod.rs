@@ -1,5 +1,5 @@
 //! Shared test fixtures: synthetic baseline Parquet files in the exact
-//! `config/v1` source schema (nullable UTF-8 strings, `$`-prefixed prices,
+//! `config/baseline/v1` source schema (nullable UTF-8 strings, `$`-prefixed prices,
 //! Europe/Warsaw bar-end timestamps), small enough for debug-mode tests.
 #![allow(dead_code)]
 

@@ -712,7 +712,7 @@ mod tests {
     /// The baseline's hour column only lines up with the 10:00–16:00 ET bar
     /// grid if it is Warsaw time; these cases cover the normal 6-hour gap and
     /// both 5-hour windows where US and EU DST disagree (all observed in
-    /// `config/v1`).
+    /// `config/baseline/v1`).
     #[test]
     fn warsaw_bars_land_on_the_et_session_grid() {
         // Winter: CET (UTC+1) vs EST (UTC-5).

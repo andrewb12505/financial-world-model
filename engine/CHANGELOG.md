@@ -62,7 +62,7 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   addressed `(domain, entity)` sub-streams. Same seed always reproduces the
   same values, independent of entity count or draw order. Known-answer
   vectors cross-checked against an independent from-spec ChaCha8.
-- Baseline ingest (`baseline`): loads `config/v1/*.parquet` (Nasdaq hourly
+- Baseline ingest (`baseline`): loads `config/baseline/v1/*.parquet` (Nasdaq hourly
   bars through the 2026-12-09 close) with fail-fast schema/value validation;
   strips the `.US` ticker suffix; parsed data is immutable.
 - Schema §2–§5 as hidden state: `market` (`TickerState`, `HourlyBar`,
