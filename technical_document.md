@@ -1,6 +1,6 @@
 # Technical Document — Financial World Model
 
-**Purpose:** how the system is built and operated: stack, boundaries, the agent's view of the world, data contracts, security, testing, run plan and scoring. What the simulated world contains (tiers, entities, mechanics) belongs to the design doc, `financial_world_model.md`. Until that document is rewritten, its working notes are `schema.txt` and `financial_world_model_v2_benchmark.txt`. Bare references such as "design §2.5" point to the design doc.
+**Purpose:** how the system is built and operated: stack, boundaries, the agent's view of the world, data contracts, security, testing, run plan and scoring. What the simulated world contains (tiers, entities, mechanics) belongs to the design doc, `financial_world_model.md`. Until that document is rewritten, its working notes are in `schema.txt`. Bare references such as "design §2.5" point to the design doc.
 
 **Status:** v2. This is a full rewrite of the v1 draft, which was removed with the engine reset. The section numbers stay the same as v1, so existing references (`§1`, `§3`, `§4.1`, `§4.3`, `§6`, `§9`, `§10`, `§11`, `§12`, `§13`) still resolve. New material sits in subsections. A decision only goes into this document once it is settled; open items are listed in §13. Expect large rewrites whenever the project hits a hard block or a better idea.
 
@@ -129,7 +129,7 @@ financial-world-model/
 
 - Config is **injected files**: `config/world.toml` + `config/model.toml` (+ seed), mounted read-only at startup.
   - `world.toml`: the simulated world (seed, scale, corp band).
-  - `model.toml`: configurable information for the benchmark run: model identity, runtime, sampling settings, context length, reasoning mode, decision window, tool limits (§3.5), memory note cap (§3.6), and the system and daily prompts in their own versioned `[prompt]` section, so prompts follow the same TOML convention as the rest of the configuration.
+  - `model.toml`: configurable information for the benchmark run: reasoning mode, decision window, tool limits (§3.5), memory note cap (§3.6), and the system and daily prompts in their own versioned `[prompt]` section, so prompts follow the same TOML convention as the rest of the configuration. Model identity, runtime, context length and sampling settings are not configured: the harness reads them from the API it calls and records them at startup (§4.4).
   - The official values for everything the benchmark controls (tool limits, memory cap, decision window, prompt) live in `benchmark/`'s versioned golden config. A run whose benchmark-controlled values differ from the golden config can't produce an official scorecard.
   - An earlier `arena.toml` (several LLMs competing in one simulation) is dropped: neither practical nor useful for a stable first benchmark.
 - Config is **immutable for the duration of a run**; there is no hot reload. A change after start would break the determinism guarantee.
@@ -235,6 +235,7 @@ The tools follow real agent tooling patterns so the benchmark measures realistic
 Capture as much runtime metadata as possible. Each run records:
 
 - **Lineage:** seed, config hash, `config_version`, template-set version, baseline-dataset version, engine/exchange/harness versions, golden prompt version and hash, tool schema version, run date, manifest root.
+- **Model** and **Runtime** are derived, not configured: the harness reads them from the API it calls and writes them into the registry at startup. Only the reasoning toggle is set in `model.toml`.
 - **Model:**
   - name and exact version;
   - weights file hash (e.g. GGUF sha256) and quantization;
@@ -470,7 +471,7 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
 ### 11.4 Model setup and validation
 
 - **Reasoning mode is on** for every model that supports it, and reasoning tokens are recorded separately. Non-reasoning modes aren't benchmarked.
-- Sampling settings, context length and quantization are fixed per model in the run config and archived (§4.4).
+- Sampling settings, context length and quantization are read from the model's API by the harness at startup and archived with the run (§4.4).
 - A minimum context length applies to every benchmarked model, so that no model fails by overflow rather than by reasoning (value open, §13).
 - **Benchmark validation (hot/cold check):** run local models of increasing size and expect scores to rise with parameter count. An inversion or a flat line flags a problem with the prompt, the tools or the scoring.
   - Initial ladder, open to change: Gemma 4 4B (dense), Qwen4 35B-A3B (MoE, about 3B active), Qwen 3.8 Flash Next 116B-A35B (MoE, about 35B active).
@@ -540,7 +541,7 @@ The columns are fixed at spec freeze. They will include:
 | Values: redirect hop cap (suggested 5), per-fetch content cap, minimum context length, failed-turn retry count | Open |
 | Exchange HTML templating library | Open; new dependency, discuss first (§2) |
 | Local LLM runtime | Open; harness-side |
-| Design doc rewrite (`financial_world_model.md`) | Pending; working notes in `schema.txt` and `financial_world_model_v2_benchmark.txt` |
+| Design doc rewrite (`financial_world_model.md`) | Pending; working notes in `schema.txt` |
 | Engine election calendar (§7.4): real dates, 4-year presidency, whole Congress re-voted every 2 years, inauguration and seating dates | To implement |
 | Synthetic tickers and names over the baseline (§5.3) | Approved; to implement. Baseline numbers stay untouched |
 | Mock web, in order: htmx placeholders, dead-link pool, URL space, exchange hosting + fetch tool, error pages, front/section/author pages, search endpoint + tool, rate limits/robots/challenges/paywalls/timeouts, fetch/search logging | Accepted future work (§3.4, §3.5) |
@@ -549,6 +550,7 @@ The columns are fixed at spec freeze. They will include:
 | Template diversity (phrasing banks, skeleton measurement); yearly versioned sets | Accepted future work (§5.3) |
 | Canary marker; scorecard exposure flag | Approved; to implement (§5.3, §4.5) |
 | Varied-seed runs | After identical-seed tests feel stable (§11.2) |
+| Additional suites: start pre-invested in a diversified basket; mandate-constrained runs with hard portfolio guardrails; a next-turn estimation-calibration score | Future ideas, too extensive for the initial version; the approach may change once live tests run |
 | Same-family model ladder; frontier cloud model | When available or affordable (§11.4) |
 | WebSocket market feed | After the REST contract freezes |
 | Adversarial-artifact security testbed | Future consideration (§6) |

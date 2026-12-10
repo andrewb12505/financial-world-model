@@ -11,25 +11,10 @@ config_version = "0.0.0"
 # here differ from it cannot produce an official scorecard.
 
 [model]
-# Identity is part of every scorecard (technical_document.md §4.4).
-# name = ""                  # e.g. the runtime's model tag
-# weights_sha256 = ""        # local models: weights file hash
-# quantization = ""          # e.g. "Q4_K_M"
-# training_cutoff = ""       # as stated by the model's publisher
-reasoning = true             # always on for models that support it (§11.4)
-
-[runtime]
-# engine = ""                # local inference runtime and version
-# context_length = 0         # must meet the benchmark minimum (§11.4)
-
-[sampling]
-# Fixed per model and archived with the run.
-# temperature = 0.0
-# top_p = 1.0
-# top_k = 0
-# repetition_penalty = 1.0
-# max_tokens = 0
-# seed = 0
+# Model identity, runtime, context length and sampling settings are not
+# configured here: the harness reads them from the API it calls and writes
+# them into the run registry at startup (technical_document.md §4.4).
+reasoning = true             # the one toggle most models expose; always on (§11.4)
 
 [turn]
 # One turn = one decision window, from its start to the final portfolio
