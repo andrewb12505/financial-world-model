@@ -75,6 +75,8 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 
 ### GitHub CLI (`gh`) — repo, PR, and release flow
 
+**NOTE**: **NEVER** use gh commands without explicit authorization from the user.
+
 | Command | Purpose |
 |---|---|
 | `gh auth status` | Verify auth — output masks tokens; never paste raw tokens anywhere |

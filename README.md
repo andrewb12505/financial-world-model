@@ -73,8 +73,6 @@ with real money.
 
 | Document | What it covers |
 |---|---|
-| [financial_world_model.md](financial_world_model.md) | Design document — what the world simulates and why |
-| [technical_document.md](technical_document.md) | Technical document — how the system is built and operated |
 | [benchmark/README.md](benchmark/README.md) | The scoring rubric and benchmark spec |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute — toolchains, workflow, benchmark participation |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
