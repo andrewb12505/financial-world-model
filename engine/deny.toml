@@ -77,6 +77,13 @@ ignore = []
 #     license; covers the bundled Mozilla root store, no attribution burden
 #     beyond the license text itself
 #
+# Added with the parquet baseline reader (feat/engine-minimal-schema-seed):
+#   - Zlib: zlib-rs (via flate2, parquet's gzip codec and ureq) — OSI-approved,
+#     permissive; attribution in source distributions only
+#   - CC0-1.0: tiny-keccak (via parquet → arrow → ahash → const-random-macro,
+#     a build-time proc-macro dependency) — public-domain dedication, no
+#     conditions
+#
 # Removed: "Apache-2.0 WITH LLVM-exception" — no crate in the expanded tree
 # declares it anymore (cargo-deny flagged it as license-not-encountered, and
 # this policy does not keep unused allowances).
@@ -89,6 +96,8 @@ allow = [
     "MIT-0",
     "CDLA-Permissive-2.0",
     "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
 ]
 
 # Confidence needed to infer a license from file *contents* when a crate ships
