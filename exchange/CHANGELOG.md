@@ -1,11 +1,10 @@
 # Changelog — exchange
 
-Notable changes to the **exchange** component. Entries are aggregated from
-fragments in [`changelog.d/exchange/`](../changelog.d/exchange/) by
-`python scripts/changelog.py build --part exchange --version exchange-vX.Y.Z`.
+Notable changes to the **exchange** component, edited directly under
+`[Unreleased]`.
 
-Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semver.org) —
-bumps derive from fragment types (breaking → major, added → minor, else patch;
+Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semver.org)
+(breaking → major, non-breaking addition → minor, else patch;
 technical_document.md §10.1).
 
 ## [Unreleased]

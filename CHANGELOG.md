@@ -7,12 +7,11 @@ component's own changelog:
 
 [engine](engine/CHANGELOG.md) · [exchange](exchange/CHANGELOG.md) · [harness](harness/CHANGELOG.md) · [benchmark](benchmark/CHANGELOG.md)
 
-Fragments live in `changelog.d/<area>/` (TOML) — conventions: `changelog.d/README.md`;
-aggregation: `python scripts/changelog.py`. This file follows
-[Keep a Changelog](https://keepachangelog.com); component versions follow
-[SemVer](https://semver.org) with bumps derived from fragment types
-(technical_document.md §10.1).
+Fragments are not used: changelogs are **edited directly** — each part keeps
+its own `CHANGELOG.md` (Keep a Changelog sections under `[Unreleased]`), and
+this root file records repo-level releases. Component versions follow
+[SemVer](https://semver.org) (technical_document.md §10.1).
 
 ## [Unreleased]
 
-- Baseline scaffold (see `changelog.d/repo/baseline.added.toml`).
+- Baseline scaffold.
