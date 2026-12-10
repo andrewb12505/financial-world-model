@@ -35,6 +35,7 @@ license = "MIT"
 [dependencies]
 anyhow = "1.0.105"
 hmac = "0.13.0"
+parquet = "60.2.0"
 prometheus = "0.14.0"
 rand = "0.10.4"
 rand_chacha = "0.10.0"
