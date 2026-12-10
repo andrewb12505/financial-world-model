@@ -1,7 +1,0 @@
-# Aligns repo conventions/tooling with the baseline-branch rename master -> main.
-pr = 2
-type = "changed"
-area = "conventions"
-note = """
-Renamed the stable-baseline references from `master` to `main` in AGENTS.md, the release workflow sketch, and the changelog tool's help text, matching the repository's actual default branch.
-"""

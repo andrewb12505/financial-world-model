@@ -11,7 +11,6 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - `harness/` — Python scoring harness (separate project; runs offline against archives and the exchange API).
 - `benchmark/` — benchmark code and config: golden prompt, golden config, and the scoring rubric (mirrored in `benchmark/README.md` from technical_document.md §11).
 - `changelog.d/` — per-subproject changelog fragments (TOML), aggregated by `scripts/changelog.py` into per-part and root `CHANGELOG.md` files.
-- `scripts/` — repo maintenance tooling (stdlib Python only; not part of any codebase).
 - `config/` — injected run configuration (`world.toml`, `arena.toml`); read-only at runtime.
 - `scorecards/` — curated benchmark scorecards, one JSON per model.
 - `runs/` — local run archives; **gitignored, never committed**.
@@ -24,7 +23,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - Commit style (general standard): imperative-mood subject line, details in the body; small focused commits over big blobs.
 - **AI co-authorship transparency.** Commits made with AI assistance follow the normal co-authoring flow — the `Co-Authored-By:` trailer emitted by the AI tool. If a model/tool has no such trailer, substitute the co-authored-by field with a note that "this commit was made with AI assistance." Either way, readers should always be able to tell whether a commit involved AI — transparency over ambiguity.
 - **PR human verification.** `.github/PULL_REQUEST_TEMPLATE.md` carries a human-verification attestation section (AI use + tool/model, manual review of AI-generated changes, whole-diff read, fragment status). **Agents and LLMs preparing a PR must leave that section blank** — the human author completes it manually as a personal attestation; an agent may draft the other sections. A PR whose verification section is untouched is not ready for review, and reviewers should send it back.
-- **CODEOWNERS.** `.github/CODEOWNERS` declares the human accountable per area — convention files (`AGENTS.md`, the design/technical docs, `changelog.d/`, `scripts/`, `.github/`) get dedicated owner lines because they encode internal preferences, and drift there causes workflow inconsistency. `require_code_owner_review` is enabled in the Protect-main ruleset; the owner's bypass-actor entry keeps solo merges working. When collaborators join, give them ownership of their component area.
+- **CODEOWNERS.** `.github/CODEOWNERS` declares the human accountable per area — convention files (`AGENTS.md`, the design/technical docs, `scripts/`, `.github/`) get dedicated owner lines because they encode internal preferences, and drift there causes workflow inconsistency.`require_code_owner_review` is enabled in the Protect-main ruleset; the owner's bypass-actor entry keeps solo merges working. When collaborators join, give them ownership of their component area.
 - **GitHub-side actions fire only on explicit user command.** Agents may prepare branches, commit, and validate locally — then stop. `git push`, pull requests, merges, and any other `gh` operation happen only when the user asks. Wide work is split into phases: finish the git phase (commits + validation), let the driver review the branch at their leisure, then fire the gh phase (push → PR → merge) on command. No unsolicited PRs.
 
 ## Documentation workflow
@@ -141,13 +140,6 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - Each codebase directory stays language-pure: `engine/` = Rust code + config only; `exchange/` = npm packages + TypeScript only; `harness/` = Python code + agentic-interface/LLM-connector config only; `benchmark/` = benchmark code/config only.
 - Tests accompany code changes; the golden determinism tests must pass before anything merges.
 - New published ports, dependencies, or schema changes: discuss before adding — the stack is deliberately lean.
-
-## Changelog & versioning
-
-- **One fragment per PR.** Every user-facing change adds a TOML fragment to `changelog.d/<area>/` — `engine` | `exchange` | `harness` | `benchmark` | `repo` (cross-cutting: config, scripts, scorecards) — named `<PR>.<type>.toml` with `type` ∈ added/changed/deprecated/removed/fixed/security. Schema: `changelog.d/TEMPLATE.toml`; full rules: `changelog.d/README.md`. Exempt: docs-only PRs (markdown outside `benchmark/`), `.github/**`-only PRs, and lockfile-only diffs (pure dependency bumps); override: the `skip-changelog` label (create it in repo settings after first publish — labels are not versioned in git).
-- **Contract cross-references.** PRs touching the published engine↔exchange feed (§4.1) add cross-referenced fragments in both `changelog.d/engine/` and `changelog.d/exchange/` (`refs = ["contract:…"]`).
-- **Version derivation.** Component bumps: any `breaking` → major, non-breaking `added` → minor, else patch. Config changes move `config_version` in the file itself (technical_document.md §3.3) — the fragment records it; patch-level for the stack. Benchmark changes move the `benchmark_spec`/`catalog_version`/`prompt_version` axes — rubric-level changes are major and stand alone: they invalidate score comparability (noted in the stack digest) but never force a stack major. Stack releases are digests: major if engine/exchange broke since the last stack tag, minor if any `added`, patch if config/fixed-only.
-- **Lifecycle.** PR → CI gate (`python scripts/changelog.py validate` + `check --base …`) → component tag consumes that part's fragments into `<part>/CHANGELOG.md` → stack release digests into the root `CHANGELOG.md` → `gh release create`. `build --dry-run` previews without consuming.
 
 ## Security summary
 
