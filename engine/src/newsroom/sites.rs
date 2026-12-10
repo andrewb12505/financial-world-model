@@ -30,11 +30,58 @@ use crate::rng::SimRng;
 use rand::RngExt;
 use serde::Serialize;
 
+/// How a site's host name is formed (technical_document.md §3.4): every
+/// entity that authors documents has one consistent host, under reserved
+/// names only (`.example`, `.gov.example`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Host {
+    /// One host for the whole site (an outlet, a government body).
+    Fixed(&'static str),
+    /// One host per authoring entity (each company's investor-relations
+    /// site, each pollster): `{prefix}{slug(entity)}{suffix}`.
+    PerEntity {
+        prefix: &'static str,
+        suffix: &'static str,
+    },
+}
+
+impl Host {
+    /// The host name, given the authoring entity for per-entity sites.
+    /// `None` when a per-entity site has no usable entity.
+    pub fn resolve(self, entity: Option<&str>) -> Option<String> {
+        match self {
+            Host::Fixed(h) => Some(h.to_owned()),
+            Host::PerEntity { prefix, suffix } => {
+                let s = slug(entity?);
+                (!s.is_empty()).then(|| format!("{prefix}{s}{suffix}"))
+            }
+        }
+    }
+}
+
+/// The first of `path`, `path-2`, `path-3`, … that is not `taken`.
+/// Keeps every URL on a host unique (same headline, same day).
+pub fn unique_path(path: &str, taken: impl Fn(&str) -> bool) -> String {
+    if !taken(path) {
+        return path.to_owned();
+    }
+    let mut n = 2u32;
+    loop {
+        let candidate = format!("{path}-{n}");
+        if !taken(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
 /// A news outlet: its template slug and publishing habits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Outlet {
     /// Site template stem: `sites/<slug>.html`.
     pub slug: &'static str,
+    /// The outlet's host, the same for all its pages.
+    pub host: &'static str,
     /// Minutes from the event to publication, inclusive.
     pub lag_minutes: (i64, i64),
     /// Ads per page, inclusive.
@@ -50,6 +97,7 @@ pub const OUTLETS: &[Outlet] = &[
     // Wire service: first out, sparse page.
     Outlet {
         slug: "ledgerline_wire",
+        host: "www.ledgerlinewire.example",
         lag_minutes: (8, 45),
         ads: (0, 1),
         related: 3,
@@ -58,6 +106,7 @@ pub const OUTLETS: &[Outlet] = &[
     // Aggregator: fast, ad-heavy.
     Outlet {
         slug: "tickerbeat",
+        host: "tickerbeat.example",
         lag_minutes: (20, 150),
         ads: (3, 5),
         related: 4,
@@ -66,6 +115,7 @@ pub const OUTLETS: &[Outlet] = &[
     // Business daily: slower, metered paywall.
     Outlet {
         slug: "market_courier",
+        host: "www.marketcourier.example",
         lag_minutes: (60, 300),
         ads: (2, 3),
         related: 3,
@@ -74,6 +124,7 @@ pub const OUTLETS: &[Outlet] = &[
     // Business magazine site: slowest, newsletter-driven.
     Outlet {
         slug: "bellwether_business",
+        host: "bellwether.example",
         lag_minutes: (180, 720),
         ads: (1, 3),
         related: 4,

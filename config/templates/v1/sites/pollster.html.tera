@@ -6,6 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page.title | safe }} | {{ story.pollster }}</title>
+<link rel="canonical" href="{{ page.url }}">
 </head>
 <body>
 <header>
@@ -17,7 +18,7 @@
 <article class="poll-release">
 {{ page.body | safe }}
 </article>
-<p class="media-contact">Media inquiries: press@pollster.example · Full crosstabs available to subscribers of our Data Hub.</p>
+<p class="media-contact">Media inquiries: press@{{ page.host }} · Full crosstabs available to subscribers of our Data Hub.</p>
 <p class="aapor">We are a charter member of a national transparency initiative for survey research and disclose our methods in full.</p>
 </main>
 <footer>

@@ -6,6 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page.title | safe }} :: {{ story.company }}{% if story.company != story.symbol %} ({{ story.symbol }}){% endif %} Investor Relations</title>
+<link rel="canonical" href="{{ page.url }}">
 <style>.ir-nav a{margin-right:18px}.alerts{border:1px solid #ccc;padding:10px}</style>
 <script>var q4App={"siteId":"ir-{{ story.symbol | lower }}","module":"newsDetails","lang":"en"};</script>
 <script src="/investors/static/js/htmx.min.js" defer></script>

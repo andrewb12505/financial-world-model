@@ -288,4 +288,4 @@ fn golden_events_fingerprint() {
 }
 
 const GOLDEN_EVENTS_SEED_42: &str =
-    "dd9fac100fd6f991cdf5a9771d0372d7e13cda31b9d8346960264e212b06324a";
+    "4adf24b0edc56d5f8f694ab589cd659f1206a79080ae46fc0150de0d536a470d";

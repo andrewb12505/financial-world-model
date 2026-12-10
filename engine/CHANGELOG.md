@@ -10,6 +10,13 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Page URLs (technical_document.md §3.4): every published page has one URL
+  on its authoring entity's host: a fixed host per outlet and government
+  body (`.example`, `.gov.example`), and one per company investor-relations
+  site and per pollster. Paths stay unique per host (`-2`, `-3`, …), site
+  templates render their canonical link from it, and `MediaItem` and
+  `public::PublishedDocument` carry it. `PublishedDocument` also carries
+  `html_sha256`.
 - Starter events (`newsroom`, `events::EventKind`): earnings report,
   corporate tax change, government contract award, poll release and sector
   demand shift. Each is drawn from hidden state on its own

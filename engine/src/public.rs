@@ -94,16 +94,22 @@ pub struct MarketSnapshot {
     pub quotes: Vec<Quote>,
 }
 
-/// A rendered page as published: the site it appears on, when, and its
-/// HTML. No provenance, labels or subjects; any of that the agent wants, it
-/// has to read out of the page.
+/// A rendered page as published: where it lives, when, and its HTML. No
+/// provenance, labels or subjects; any of that the agent wants, it has to
+/// read out of the page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PublishedDocument {
     pub document_id: MediaId,
+    /// The page's URL: its authoring site's host plus a path unique there.
+    /// The exchange serves the page at exactly this URL.
+    pub url: String,
     pub channel: MediaChannel,
     pub published_at: SimTime,
     pub html: String,
+    /// Lowercase hex SHA-256 of `html`'s UTF-8 bytes, for integrity checks
+    /// and the run's hash manifest (technical_document.md §4.2, §4.3).
+    pub html_sha256: String,
 }
 
 /// The quote board as of `as_of` (meant to be the world's present or a pause
@@ -159,9 +165,11 @@ pub fn documents(world: &World, as_of: SimTime) -> Vec<PublishedDocument> {
         .filter(|m| m.published_at <= as_of)
         .map(|m| PublishedDocument {
             document_id: m.media_id,
+            url: m.url.clone(),
             channel: m.channel,
             published_at: m.published_at,
             html: m.html.clone(),
+            html_sha256: sha256_hex(m.html.as_bytes()),
         })
         .collect();
     docs.sort_by_key(|d| (d.published_at, d.document_id));
@@ -184,6 +192,15 @@ pub fn baseline_history(series: &BaselineSeries, as_of: SimTime) -> Vec<PublicBa
             close: b.close,
             volume: b.volume,
         })
+        .collect()
+}
+
+/// Lowercase hex SHA-256 of `bytes`.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
         .collect()
 }
 

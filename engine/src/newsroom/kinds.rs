@@ -382,6 +382,7 @@ pub(super) fn earnings_report(
                 next_earnings_day: TradingDay(due.0 + QUARTER_SESSIONS),
             },
         },
+        host_entity: Some(symbol.to_string()),
         facts,
     })
 }
@@ -480,6 +481,7 @@ pub(super) fn tax_change(world: &World, rng: &mut SimRng, at: SimTime) -> Option
             subjects: vec![],
             effect: Effect::TaxRate(new),
         },
+        host_entity: None,
         facts,
     })
 }
@@ -631,6 +633,7 @@ pub(super) fn contract_award(
                 awarded_at: at,
             }),
         },
+        host_entity: None,
         facts,
     })
 }
@@ -749,6 +752,7 @@ pub(super) fn poll_release(
                 published_at: at,
             }),
         },
+        host_entity: Some(pollster.to_owned()),
         facts,
     })
 }
@@ -837,6 +841,7 @@ pub(super) fn sector_demand_shift(
                 demand,
             },
         },
+        host_entity: None,
         facts,
     })
 }
