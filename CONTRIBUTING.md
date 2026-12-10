@@ -34,9 +34,9 @@ matters.
 |---|---|
 | `engine/` | Rust simulation engine — all hidden state, in memory, seeded RNG only |
 | `exchange/` | TypeScript (Fastify) mock exchange — public mirror, accounts, REST API, UI |
-| `harness/` | Python scoring harness — offline, runs against archives and the exchange API |
-| `benchmark/` | Golden prompt, golden config, scoring rubric |
-| `config/` | Injected run configuration (`world.toml`, `arena.toml`) — read-only at runtime |
+| `harness/` | Python agent harness — runs the agent loop against the exchange API; no scoring |
+| `benchmark/` | Separate Python project: official versioned configs, artifact reading, scoring math and results |
+| `config/` | Injected run configuration (`world.toml`, `model.toml`) — read-only at runtime |
 | `scorecards/` | Curated benchmark scorecards, one JSON per model |
 | `CHANGELOG.md` | Root stack-release digest + per-part `CHANGELOG.md` files — edited directly |
 | `scripts/` | Repo maintenance tooling (stdlib Python only) |

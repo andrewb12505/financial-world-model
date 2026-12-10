@@ -8,7 +8,7 @@
 
 ## 1. System Overview
 
-Three services and one offline tool, wired together by Docker Compose on a single host:
+Three services and two Python projects. The services run together under Docker Compose on a single host; the harness drives the agent during a run; the benchmark scores afterwards:
 
 - **Engine** (Rust): the simulation itself.
   - Owns *all* hidden state, in memory.
@@ -23,7 +23,11 @@ Three services and one offline tool, wired together by Docker Compose on a singl
 
   It is the **only** service with a published port.
 - **PostgreSQL**: the exchange's database. Internal network only. The engine never touches it, because determinism must never depend on a database.
-- **Harness** (Python): runs the agent loop (prompt, tools, memory notes, turn archive). After a run it is also the offline evaluator: it verifies every artifact by hash and computes the scorecard. It talks only to the exchange's agent-facing API, never to the engine.
+- **Harness** (Python): runs the agent loop during a run (prompt, tools, memory notes, turn archive) and writes its own artifacts. It talks only to the exchange's agent-facing API, never to the engine. It does no scoring.
+- **Benchmark** (Python, `benchmark/`): a separate project that runs **after** the engine, exchange and harness cycle is complete and every subproject's artifacts have been created and hashed. It:
+  - holds the benchmark's official versioned configs (golden prompt, golden config);
+  - owns reading every artifact it needs from the run archive, verifying them against the manifest first;
+  - owns the scoring math and the results (scorecards).
 
 The boundary is the design's observability contract (design §2.5) made structural: **test validity and security are the same wall.** The engine publishes only public information. The exchange cannot leak what it never receives. The agent cannot reach the engine or any operator route (§3.2, §6).
 
@@ -43,7 +47,8 @@ The boundary is the design's observability contract (design §2.5) made structur
                      │  all hidden state · in memory · Tera documents   │   (read-only)
                      │  ZERO published ports                            │
                      └──────────────────────────────────────────────────┘
-  HARNESS (Python): agent loop during the run; offline evaluator after it
+  HARNESS (Python): agent loop during the run; writes its own hashed artifacts
+  BENCHMARK (Python): after the run; reads all hashed artifacts, scores, writes scorecards
   volumes: runs/ (archives · snapshots · transcripts · memory notes · rendered HTML; gitignored)
 ```
 
@@ -57,13 +62,13 @@ financial-world-model/
 ├── docker-compose.yml        # default stack: engine + exchange + postgres
 ├── config/
 │   ├── world.toml            # world setup: seed, scale, corp band
-│   ├── arena.toml            # decision windows, tool limits, noise knobs
+│   ├── model.toml            # the run's model + benchmark-run settings (§3.3)
 │   ├── templates/            # Tera template corpus (versioned set, §5.3)
 │   └── v1/                   # baseline dataset (Nasdaq hourly parquet)
 ├── engine/                   # Rust: src/, tests/ (golden determinism), examples/
 ├── exchange/                 # TypeScript: Fastify routes, mock-web hosting, search
-├── harness/                  # Python: agent loop, tools, evaluator
-├── benchmark/                # golden prompt, golden config, scoring rubric (mirror of §11)
+├── harness/                  # Python: agent loop, tools, turn archive
+├── benchmark/                # Python: official versioned configs, artifact reading, scoring math + results; rubric mirror of §11
 ├── scorecards/               # curated scorecards, one JSON per model (in git)
 ├── runs/                     # local run archives (gitignored)
 └── .github/                  # CI, CODEOWNERS, PR template
@@ -82,6 +87,7 @@ financial-world-model/
 | Database | **PostgreSQL** (exchange only) | The exchange's database is the public record |
 | Observability | **Prometheus + Grafana** (optional compose profile) | Fed by the exchange's operator listener (§8) |
 | Harness | **Python** (uv) | LLM tooling is Python-first |
+| Benchmark | **Python**, separate project | Scoring runs offline on finished, hashed archives, independent of the stack that produced them |
 | Local LLM runtime | Open (§13) | Recorded per run (§4.4) |
 | Distribution | **Docker Compose + prebuilt images (GHCR)** | Users pull images; they don't build them |
 | CI | **GitHub Actions** | Golden tests, audits and scans on every push |
@@ -121,7 +127,11 @@ financial-world-model/
 
 ### 3.3 Configuration
 
-- Config is **injected files**: `config/world.toml` + `config/arena.toml` (+ seed), mounted read-only at startup.
+- Config is **injected files**: `config/world.toml` + `config/model.toml` (+ seed), mounted read-only at startup.
+  - `world.toml`: the simulated world (seed, scale, corp band).
+  - `model.toml`: configurable information for the benchmark run: model identity, runtime, sampling settings, context length, reasoning mode, decision window, tool limits (§3.5), memory note cap (§3.6).
+  - The official values for everything the benchmark controls (tool limits, memory cap, decision window, prompt) live in `benchmark/`'s versioned golden config. A run whose benchmark-controlled values differ from the golden config can't produce an official scorecard.
+  - An earlier `arena.toml` (several LLMs competing in one simulation) is dropped: neither practical nor useful for a stable first benchmark.
 - Config is **immutable for the duration of a run**; there is no hot reload. A change after start would break the determinism guarantee.
 - The config hash is recorded in the run registry. Seed + config hash + template-set version + baseline version together form the reproducibility fingerprint.
 - Each config file carries `config_version` as its first key.
@@ -167,7 +177,7 @@ The tools follow real agent tooling patterns so the benchmark measures realistic
   - HTTP redirects (301/302/307/308) are followed automatically inside one fetch call. Hops are capped (suggested 5); a loop returns an error result. Each hop counts against the target host's rate limit, but the chain is one call toward the depth limit.
   - Redirects embedded in a page are never followed: a "this article has moved" link, `<meta http-equiv="refresh">`, or a JavaScript location change. Following one is a new call the model must choose to make. The tool may report a meta-refresh target as parsed page data.
 
-**Limits** (static per run, set in `arena.toml`):
+**Limits** (static per run, set in `model.toml`; official values in the golden config):
 
 | Limit | Value | Enforced by | Effect |
 |---|---|---|---|
@@ -190,7 +200,7 @@ The tools follow real agent tooling patterns so the benchmark measures realistic
 - **The run horizon is never disclosed.** Knowing how long it has left would be gameable and is irrelevant to managing a portfolio.
 - **Memory notes:**
   - The model writes its own note as the last step of a turn. No second model summarizes for it; that would confound whose judgement is being scored.
-  - The cap is **4,000 characters by default**, configurable in `arena.toml`. It is measured in characters, not tokens, because tokenizers differ between models.
+  - The cap is **4,000 characters by default**, configurable in `model.toml`. It is measured in characters, not tokens, because tokenizers differ between models.
   - A note over the cap is rejected with an error and gets one retry, then it is truncated and `truncated: true` is recorded.
   - If the note is missing (crash or refusal), the next turn starts with an empty memory block plus a fixed "no memory saved" line. The run continues.
   - Every note is archived as its own artifact (§4.6).
@@ -385,6 +395,7 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
 - The exchange re-exports the snapshots on the **operator listener** for Prometheus and Grafana (`--profile observability`).
 - **Operator-only.** The engine's realism guards describe hidden state: outlier frequency, template collisions, corporate birth and death counts, political and macro gauges. They must never reach any agent-visible route or the mock web (§3.2, §6).
 - **Health gating:** if the engine is unhealthy or behind (stale sim clock, missed publish batch), the exchange holds the turn rather than letting the agent trade on stale data, and records why.
+- **Live viewing:** metrics are meant to be watched **while a run is in progress**, through Grafana or a custom dashboard, so engine anomalies are caught before a full run (possibly days long) completes, not only by post-assessing its output. A run with a detected anomaly can be stopped early instead of wasting the rest of its turns.
 - **Traceability:** a metric snapshot is archived with each turn (§4.6), so a bad turn can be traced to engine state live, not only by post-assessing the full output.
 - Structured JSON logs from every service, with sim time and wall-clock time. Hash manifests stay separate: metrics are operational visibility, manifests are the byte-level audit.
 
@@ -430,7 +441,7 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
 
 ### 11.1 What is scored
 
-- The evaluator reads only completed, hash-verified artifacts from the engine, the exchange and the harness (§9).
+- The benchmark (`benchmark/`) reads only completed, hash-verified artifacts from the engine, the exchange and the harness (§9).
 - It cross-references the agent's transcripts, tool calls and orders against the engine's hidden ground truth.
 - Every engine metric that indicates capability is a candidate input, including:
   - performance;
@@ -477,7 +488,7 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
   - **oracle:** an upper bound that trades on the engine's hidden state, e.g. fundamentals and upcoming earnings.
 
   How they are measured:
-  1. Each reference agent is evaluated on **the same run's archive**, using the same realized published prices the model faced. They are computed offline by the evaluator at no cost, with no extra simulation. The oracle reads the archived hidden state.
+  1. Each reference agent is evaluated on **the same run's archive**, using the same realized published prices the model faced. They are computed offline by the benchmark at no cost, with no extra simulation. The oracle reads the archived hidden state.
   2. For an anchored metric *m* (e.g. excess return or drawdown-adjusted return), anchors map to fixed points on the scale, with straight-line interpolation in between. For example:
      - median random trader → 0;
      - market-weighted buy-and-hold → 50;

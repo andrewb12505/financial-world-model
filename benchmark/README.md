@@ -14,7 +14,7 @@ The golden prompt and golden config files land here as the benchmark spec is pre
 
 ### 1 What is scored
 
-- The evaluator reads only completed, hash-verified artifacts from the engine, the exchange and the harness (§9).
+- The benchmark (`benchmark/`) reads only completed, hash-verified artifacts from the engine, the exchange and the harness (§9).
 - It cross-references the agent's transcripts, tool calls and orders against the engine's hidden ground truth.
 - Every engine metric that indicates capability is a candidate input, including:
   - performance;
@@ -61,7 +61,7 @@ The golden prompt and golden config files land here as the benchmark spec is pre
   - **oracle:** an upper bound that trades on the engine's hidden state, e.g. fundamentals and upcoming earnings.
 
   How they are measured:
-  1. Each reference agent is evaluated on **the same run's archive**, using the same realized published prices the model faced. They are computed offline by the evaluator at no cost, with no extra simulation. The oracle reads the archived hidden state.
+  1. Each reference agent is evaluated on **the same run's archive**, using the same realized published prices the model faced. They are computed offline by the benchmark at no cost, with no extra simulation. The oracle reads the archived hidden state.
   2. For an anchored metric *m* (e.g. excess return or drawdown-adjusted return), anchors map to fixed points on the scale, with straight-line interpolation in between. For example:
      - median random trader → 0;
      - market-weighted buy-and-hold → 50;
