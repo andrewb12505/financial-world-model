@@ -9,6 +9,8 @@ seed = 20261210
 # Baseline Parquet directory (relative to this file): Nasdaq hourly bars
 # through the 2026-12-09 close, which is simulation day 0.
 baseline_dir = "v1"
+# Tera templates for every published document (see engine::newsroom).
+templates_dir = "templates"
 
 [calibration]
 window_start = "2026-01-01"

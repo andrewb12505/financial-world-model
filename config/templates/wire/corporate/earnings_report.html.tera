@@ -1,0 +1,8 @@
+{% extends "layout/wire.html" %}
+{% block title %}{{ story.company }} ({{ story.symbol }}) Q{{ story.quarter }} {{ story.year }} results{% endblock title %}
+{% block headline %}{{ story.company }} reports Q{{ story.quarter }} revenue of {{ story.revenue }}{% endblock headline %}
+{% block body %}
+<p>{{ story.company }} (Nasdaq: {{ story.symbol }}), a company in the {{ story.sector }} sector, reported revenue of {{ story.revenue }} for the quarter ended Q{{ story.quarter }} {{ story.year }}, {% if story.revenue_change.direction == "up" %}up {{ story.revenue_change.percent }} from{% elif story.revenue_change.direction == "down" %}down {{ story.revenue_change.percent }} from{% else %}unchanged from{% endif %} {{ story.prior_revenue }} in the previous quarter.</p>
+<p>{% if story.net_loss %}The company reported a net loss of {{ story.net_income }}.{% else %}Net income was {{ story.net_income }}.{% endif %} Cash and equivalents were {{ story.cash }} at the end of the quarter, compared with {{ story.prior_cash }} at the end of the previous quarter.</p>
+<p>The figures are as stated in the company's quarterly report.</p>
+{% endblock body %}

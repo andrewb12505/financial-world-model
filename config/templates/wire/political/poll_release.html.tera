@@ -1,0 +1,7 @@
+{% extends "layout/wire.html" %}
+{% block title %}National poll: Party A {{ story.party_a }}, Party B {{ story.party_b }}{% endblock title %}
+{% block headline %}{% if story.leader %}Poll shows {{ story.leader }} ahead by {{ story.lead_points }} points{% else %}Poll shows the parties tied{% endif %}{% endblock headline %}
+{% block body %}
+<p>A national poll of {{ story.sample_size }} likely voters puts support for Party A at {{ story.party_a }} and for Party B at {{ story.party_b }}.{% if story.leader %} {{ story.leader }} leads by {{ story.lead_points }} percentage points.{% endif %}</p>
+<p>The poll's margin of error is plus or minus {{ story.margin_of_error }} percentage points for each party's share{% if story.leader %}; the lead is {% if story.lead_within_margin %}within{% else %}outside{% endif %} the margin of error for the difference between the parties{% endif %}. {{ story.turnout }} of respondents said they expect to vote.</p>
+{% endblock body %}

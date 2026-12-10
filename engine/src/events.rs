@@ -1,6 +1,8 @@
 //! Schema §5 — Events, Shocks & Tera Media Layer (`EventRecord`, `MediaItem`).
 //!
 //! Events are ground truth: every field of an [`EventRecord`] is internal.
+//! [`EventKind`] is the catalogue of event types; [`crate::newsroom`]
+//! generates them and renders their stories.
 //! Publications ([`MediaItem`]) are Tera-rendered HTML pages with hidden
 //! provenance (event link, template, epistemic label, bias, subjects); the
 //! public sees only the page, its channel and its time, through
@@ -45,6 +47,82 @@ pub enum EventScope {
     Corporate,
 }
 
+impl EventScope {
+    /// Template directory for the category (`config/templates/<channel>/<dir>/…`).
+    pub fn dir(self) -> &'static str {
+        match self {
+            EventScope::MacroGlobal => "macro",
+            EventScope::PoliticalCampaign => "political",
+            EventScope::Legislative => "legislative",
+            EventScope::GovContract => "gov_contract",
+            EventScope::Sector => "sector",
+            EventScope::Corporate => "corporate",
+        }
+    }
+}
+
+/// The catalogue of event types the engine can generate (see
+/// [`crate::newsroom`]). Each kind belongs to one [`EventScope`], its
+/// category, and its templates live under that category's directory:
+/// `<channel>/<scope>/<kind>.html` (e.g. `wire/corporate/earnings_report.html`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum EventKind {
+    /// A public corporation's scheduled quarterly results.
+    EarningsReport,
+    /// Congress changes the corporate tax rate.
+    CorporateTaxChange,
+    /// The government contracts out work it lacks the staff for.
+    ContractAward,
+    /// A new public-opinion poll is released.
+    PollRelease,
+    /// Demand for a sector's products rises or falls.
+    SectorDemandShift,
+}
+
+impl EventKind {
+    /// Every kind, in discriminant order.
+    pub const ALL: [EventKind; 5] = [
+        EventKind::EarningsReport,
+        EventKind::CorporateTaxChange,
+        EventKind::ContractAward,
+        EventKind::PollRelease,
+        EventKind::SectorDemandShift,
+    ];
+
+    pub fn scope(self) -> EventScope {
+        match self {
+            EventKind::EarningsReport => EventScope::Corporate,
+            EventKind::CorporateTaxChange => EventScope::Legislative,
+            EventKind::ContractAward => EventScope::GovContract,
+            EventKind::PollRelease => EventScope::PoliticalCampaign,
+            EventKind::SectorDemandShift => EventScope::Sector,
+        }
+    }
+
+    /// Template file stem for the kind.
+    pub fn stem(self) -> &'static str {
+        match self {
+            EventKind::EarningsReport => "earnings_report",
+            EventKind::CorporateTaxChange => "corporate_tax_change",
+            EventKind::ContractAward => "contract_award",
+            EventKind::PollRelease => "poll_release",
+            EventKind::SectorDemandShift => "sector_demand_shift",
+        }
+    }
+}
+
+impl MediaChannel {
+    /// Template directory for the channel.
+    pub fn dir(self) -> &'static str {
+        match self {
+            MediaChannel::WireJournalism => "wire",
+            MediaChannel::CorporatePR => "pr",
+            MediaChannel::SocialMedia => "social",
+            MediaChannel::OfficialFiling => "filing",
+        }
+    }
+}
+
 /// Which prices a shock moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventTarget {
@@ -58,13 +136,16 @@ pub enum EventTarget {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EventRecord {
     pub event_id: EventId,
+    pub kind: EventKind,
+    /// Always `kind.scope()`; kept as its own field to mirror the schema.
     pub scope: EventScope,
     pub target: EventTarget,
     /// Front-facing name, used in the run's event log.
     pub name: String,
     /// When the event happened. Any hour of the day.
     pub occurred_at: SimTime,
-    /// J: initial log-return impulse; `0.0` for a fabricated rumor.
+    /// J: initial log-return impulse; `0.0` for a fabricated rumor or an
+    /// event with no direct price effect (a poll).
     pub true_drift_impulse: f64,
     /// M: initial volatility multiplier, `>= 1`.
     pub vol_multiplier: f64,
@@ -151,6 +232,7 @@ mod tests {
     fn event() -> EventRecord {
         EventRecord {
             event_id: EventId(1),
+            kind: EventKind::EarningsReport,
             scope: EventScope::Corporate,
             target: EventTarget::Corp(CorpId(0)),
             name: "test".into(),

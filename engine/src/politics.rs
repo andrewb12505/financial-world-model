@@ -37,6 +37,14 @@ pub enum Party {
 }
 
 impl Party {
+    /// The party's name as documents print it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Party::PartyA => "Party A",
+            Party::PartyB => "Party B",
+        }
+    }
+
     /// The party a lean value favours (ties go to Party A).
     pub fn favoured_by(lean: f64) -> Self {
         if lean > 0.0 {

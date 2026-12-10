@@ -77,6 +77,7 @@ pub struct World {
     baseline: Arc<Baseline>,
     calendar: TradingCalendar,
     sector_report: SectorReport,
+    config: WorldConfig,
     state: WorldState,
 }
 
@@ -140,6 +141,7 @@ impl World {
             baseline,
             calendar,
             sector_report,
+            config: cfg.clone(),
             state: WorldState {
                 round: 1,
                 now: day0_close,
@@ -182,6 +184,11 @@ impl World {
 
     pub fn sector_report(&self) -> &SectorReport {
         &self.sector_report
+    }
+
+    /// The configuration the world was initialized with.
+    pub fn config(&self) -> &WorldConfig {
+        &self.config
     }
 
     /// Day 0: the baseline's final session.
@@ -441,6 +448,11 @@ fn init_corps(
                     period,
                     filed_at: day0_close,
                     quarterly_revenue,
+                    net_income: crate::corp::net_income(
+                        quarterly_revenue,
+                        operating_margin,
+                        cfg.government.corp_tax_rate,
+                    ),
                     cash_reserve,
                 }),
             }

@@ -175,10 +175,16 @@ pub fn config_with_private(seed: u64, dir: &Path, n: u32) -> WorldConfig {
     cfg
 }
 
+/// The repository's template corpus (`config/templates`).
+pub fn templates_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../config/templates")
+}
+
 pub fn config(seed: u64, dir: &Path) -> WorldConfig {
     WorldConfig {
         seed: MasterSeed(seed),
         baseline_dir: dir.to_path_buf(),
+        templates_dir: templates_dir(),
         calibration: Default::default(),
         // Only AAA and BBB have enough history to cluster.
         sectors: engine::sectors::SectorParams {

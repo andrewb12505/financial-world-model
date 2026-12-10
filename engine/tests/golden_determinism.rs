@@ -237,4 +237,54 @@ fn golden_fingerprint() {
     assert_eq!(w.fingerprint_hex().unwrap(), GOLDEN_SEED_42);
 }
 
-const GOLDEN_SEED_42: &str = "b694ec9b6c1dbaa74f8b7043341cacb982cbc436725524fd7a4a1c02137f3887";
+const GOLDEN_SEED_42: &str = "6c00ac1132cce7f9f4d0a9194fe23c40ba4ecc52b45a53182245591397863de4";
+
+/// One of each starter event, on the hour, from day-0 close.
+fn with_starter_events(seed: u64, dir: &std::path::Path) -> World {
+    use engine::events::EventKind;
+    let mut w =
+        World::initialize(standard_baseline(dir), &config_with_private(seed, dir, 8)).unwrap();
+    let gov = &mut w.state_mut().gov;
+    gov.gov_workload = gov.gov_headcount + 10_000;
+    let n = engine::newsroom::Newsroom::load(&templates_dir()).unwrap();
+    let t0 = w.state().now;
+    for (i, kind) in EventKind::ALL.into_iter().enumerate() {
+        n.emit(&mut w, kind, t0.add_minutes(60 * (i as i64 + 1)))
+            .unwrap();
+    }
+    w
+}
+
+/// Same seed, same stories, byte for byte; another seed, other stories.
+#[test]
+fn starter_events_are_deterministic() {
+    let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let a = with_starter_events(42, d1.path());
+    let b = with_starter_events(42, d2.path());
+    assert_eq!(a.state().events, b.state().events);
+    assert_eq!(a.state().media, b.state().media);
+    let c = with_starter_events(43, d1.path());
+    let differ = a
+        .state()
+        .media
+        .iter()
+        .zip(&c.state().media)
+        .filter(|(x, y)| x.html != y.html)
+        .count();
+    assert!(
+        differ >= 3,
+        "only {differ} of 5 stories differ across seeds"
+    );
+}
+
+/// Covers the rendered pages, so it moves with any template edit as well
+/// as with the event logic: re-pin deliberately.
+#[test]
+fn golden_events_fingerprint() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = with_starter_events(42, dir.path());
+    assert_eq!(w.fingerprint_hex().unwrap(), GOLDEN_EVENTS_SEED_42);
+}
+
+const GOLDEN_EVENTS_SEED_42: &str =
+    "ac5bd2c96d991e7ced2b308aeb648c083bb9fd76c44f40243820fa645655665b";

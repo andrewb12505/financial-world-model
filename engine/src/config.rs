@@ -41,6 +41,10 @@ pub struct WorldConfig {
     /// Directory of baseline Parquet files. Relative paths resolve against
     /// the config file's directory.
     pub baseline_dir: PathBuf,
+    /// Directory of `.tera` templates (see [`crate::render`]). Relative
+    /// paths resolve against the config file's directory.
+    #[serde(default = "default_templates_dir")]
+    pub templates_dir: PathBuf,
     #[serde(default)]
     pub calibration: CalibrationParams,
     #[serde(default)]
@@ -53,6 +57,10 @@ pub struct WorldConfig {
     pub politics: PoliticsInit,
     #[serde(default)]
     pub government: GovernmentInit,
+}
+
+fn default_templates_dir() -> PathBuf {
+    PathBuf::from("templates")
 }
 
 /// Initial conditions for corporations and sectors.
@@ -160,7 +168,8 @@ impl Default for GovernmentInit {
 }
 
 impl WorldConfig {
-    /// Read, parse and validate a config file; resolves `baseline_dir`.
+    /// Read, parse and validate a config file; resolves `baseline_dir` and
+    /// `templates_dir`.
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Io {
             path: path.to_path_buf(),
@@ -170,9 +179,11 @@ impl WorldConfig {
             path: path.to_path_buf(),
             source,
         })?;
-        if cfg.baseline_dir.is_relative() {
-            let base = path.parent().unwrap_or(Path::new("."));
-            cfg.baseline_dir = base.join(&cfg.baseline_dir);
+        let base = path.parent().unwrap_or(Path::new("."));
+        for dir in [&mut cfg.baseline_dir, &mut cfg.templates_dir] {
+            if dir.is_relative() {
+                *dir = base.join(&*dir);
+            }
         }
         cfg.validate()?;
         Ok(cfg)

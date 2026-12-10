@@ -19,6 +19,7 @@
 //! | `quarterly_revenue` | [`CorpState::quarterly_revenue`] | earnings report documents ([`Filing`]) |
 //! | `operating_margin` | [`CorpState::operating_margin`] | never directly |
 //! | `cash_reserve` | [`CorpState::cash_reserve`] | earnings report documents ([`Filing`]) |
+//! | *(added)* net income | [`Filing::net_income`] | earnings report documents |
 //! | `spin_propensity` | [`CorpState::spin_propensity`] | never; inferred from track record |
 //! | `next_earnings_tick` | [`CorpState::next_earnings_day`] | scheduling announcements |
 //!
@@ -67,6 +68,23 @@ pub struct FiscalQuarter {
     pub quarter: u8,
 }
 
+impl FiscalQuarter {
+    /// The quarter after this one.
+    pub fn next(self) -> Self {
+        if self.quarter >= 4 {
+            Self {
+                year: self.year + 1,
+                quarter: 1,
+            }
+        } else {
+            Self {
+                year: self.year,
+                quarter: self.quarter + 1,
+            }
+        }
+    }
+}
+
 /// A quarterly disclosure: the figures as stated in the corporation's
 /// latest earnings report, frozen at `filed_at`. Internal record; it feeds
 /// the report's template and lets the evaluator know exactly what was
@@ -76,7 +94,21 @@ pub struct Filing {
     pub period: FiscalQuarter,
     pub filed_at: SimTime,
     pub quarterly_revenue: f64,
+    /// Operating income after corporate tax (losses are untaxed); the
+    /// quarter's change in cash.
+    pub net_income: f64,
     pub cash_reserve: f64,
+}
+
+/// A quarter's net income: `revenue × margin`, taxed at `tax_rate` when
+/// positive.
+pub fn net_income(revenue: f64, operating_margin: f64, tax_rate: f64) -> f64 {
+    let operating = revenue * operating_margin;
+    if operating > 0.0 {
+        operating * (1.0 - tax_rate)
+    } else {
+        operating
+    }
 }
 
 /// Per-corporation state (schema §3).

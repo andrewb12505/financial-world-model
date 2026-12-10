@@ -10,6 +10,20 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Starter events and wire journalism (`newsroom`, `events::EventKind`):
+  earnings report, corporate tax change, government contract award, poll
+  release and sector demand shift. Each is drawn from hidden state on its
+  own `(Events, event_id)` stream, rendered to an honest, unbiased wire
+  story (`TruthUnbiased`, no bias), and applied to state only after
+  rendering succeeds. Stories run on the 24-hour clock and become public
+  at `published_at`.
+- Template corpus in `config/templates/` (`templates_dir` in `world.toml`),
+  organised `<channel>/<category>/<kind>.html.tera` with a shared
+  `layout/wire.html` layout. The engine loads and checks it at startup.
+- `net_income` on filings (after-tax operating income; losses untaxed).
+- `starter_events` example: renders events against the real world into
+  `runs/starter-events/` for reading.
+
 - Deterministic RNG (`rng`): master seed → SHA-256-derived ChaCha8 key →
   addressed `(domain, entity)` sub-streams. Same seed always reproduces the
   same values, independent of entity count or draw order. Known-answer
