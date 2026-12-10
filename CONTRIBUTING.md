@@ -38,7 +38,7 @@ matters.
 | `benchmark/` | Golden prompt, golden config, scoring rubric |
 | `config/` | Injected run configuration (`world.toml`, `arena.toml`) — read-only at runtime |
 | `scorecards/` | Curated benchmark scorecards, one JSON per model |
-| `changelog.d/` | Per-PR changelog fragments (TOML) |
+| `CHANGELOG.md` | Root stack-release digest + per-part `CHANGELOG.md` files — edited directly |
 | `scripts/` | Repo maintenance tooling (stdlib Python only) |
 | `runs/` | Local run archives — gitignored, never committed |
 
@@ -118,11 +118,11 @@ Personal agent/LLM preferences (if you use one) belong in a gitignored
    - engine: `cargo fmt && cargo clippy -- -D warnings && cargo test`
    - exchange: `npm ci && npm run lint && npm run build && npm test`
    - harness: `uv sync --frozen` then `uv run python -m scripts.<name>`
-   - repo: `python scripts/changelog.py validate && python scripts/changelog.py check --base main`
-3. **Changelog fragment.** Every user-facing change adds a TOML fragment to
-   `changelog.d/<area>/` — schema in `changelog.d/TEMPLATE.toml`, full rules in
-   `changelog.d/README.md`. Docs-only changes outside `benchmark/`,
-   `.github/**`-only changes, and lockfile-only diffs are exempt.
+3. **Changelog.** Every user-facing change updates the relevant part's
+   `CHANGELOG.md` directly under `[Unreleased]` (Keep-a-Changelog sections;
+   root `CHANGELOG.md` for repo-level entries — rules in technical_document.md
+   §10.1). Docs-only changes outside `benchmark/`, `.github/**`-only changes,
+   and lockfile-only diffs are exempt.
 4. **PR.** Open against `main`, fill the template completely, and complete
    the **Human verification** section *by hand* (see below). CI gates the PR;
    a human approves before merge.
@@ -205,7 +205,7 @@ is a courtesy to the reader.
   words chosen to describe them, their work, or their group.
 
 This applies to markdown documentation, code doc comments (`///` and `//!` in
-Rust, docstrings in Python, comments in TypeScript), changelog fragment
+Rust, docstrings in Python, comments in TypeScript), changelog
 notes, and PR descriptions. Existing documents are being aligned over time;
 new and touched prose should follow this standard from the start.
 

@@ -70,13 +70,14 @@ Your answer:
 
 - [ ] I personally read this entire diff before requesting review.
 
-### 4 · Changelog fragment
+### 4 · Changelog
 
 **Pick exactly one:**
 
-- [ ] A fragment was added: `changelog.d/<area>/<PR>.<type>.toml`
-- [ ] No fragment — this PR qualifies for an exemption (docs-only outside
-      `benchmark/`, `.github/**`-only, lockfile-only) or carries the
+- [ ] The relevant `CHANGELOG.md` file(s) were updated directly under
+      `[Unreleased]` (Keep-a-Changelog sections)
+- [ ] No changelog update — this PR qualifies for an exemption (docs-only
+      outside `benchmark/`, `.github/**`-only, lockfile-only) or carries the
       `skip-changelog` label
 
 **Reasoning / details** *(free form — which areas changed, which exemption

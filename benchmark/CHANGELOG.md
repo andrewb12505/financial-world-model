@@ -1,8 +1,7 @@
 # Changelog — benchmark
 
-Notable changes to the **benchmark** component. Entries are aggregated from
-fragments in [`changelog.d/benchmark/`](../changelog.d/benchmark/) by
-`python scripts/changelog.py build --part benchmark --version benchmark-vX.Y.Z`.
+Notable changes to the **benchmark** component, edited directly under
+`[Unreleased]`.
 
 The benchmark's version axes are `benchmark_spec` / `catalog_version` /
 `prompt_version` (recorded in every scorecard's lineage block, technical_document.md

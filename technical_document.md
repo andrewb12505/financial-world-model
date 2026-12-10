@@ -60,8 +60,8 @@ financial-world-model/
 │   ├── configs/                 # agentic-interface prompts (versioned), LLM API connectors / model adapters
 │   └── scripts/                 # scoring runs, build_leaderboard.py, CSV export
 ├── benchmark/                   # benchmark code & config — golden prompt, golden config (rubric mirror of §11)
-├── changelog.d/                 # changelog fragments per subproject (TOML) — rules: changelog.d/README.md
-├── scripts/                     # repo maintenance tooling — changelog validate/check/build (stdlib Python only)
+├── CHANGELOG.md                 # stack-release digest; per-part CHANGELOG.md files hold component detail
+├── scripts/                     # repo maintenance tooling (stdlib Python only)
 ├── scorecards/                  # curated model scorecards — one JSON per model (in git)
 ├── runs/                        # local archive volume — gitignored
 └── .github/workflows/           # CI: build, golden tests, audits, scans, image push
@@ -110,7 +110,7 @@ financial-world-model/
 - Config = **injected files**: `config/world.toml` + `config/arena.toml` (+ seed), volume-mounted **read-only** into the engine at startup.
 - **Immutable for the duration of a run.** The engine never accepts live configuration changes — changing variables after start would invalidate the determinism guarantee.
 - The **config hash** is recorded in the run registry (seed + config hash = full reproducibility fingerprint). Config validation fails fast with clear messages at startup (schema-checked).
-- Each config file carries **`config_version`** as its first key — a human label for the config hash, bumped in lockstep with its `changelog.d/repo/` fragment (§10.1). The same rule applies to the golden config in `benchmark/`. (The `config/` files scaffold as their own concern; the decision is recorded here so it is not lost.)
+- Each config file carries **`config_version`** as its first key — a human label for the config hash, bumped in lockstep with its root-`CHANGELOG.md` entry (§10.1). The same rule applies to the golden config in `benchmark/`. (The `config/` files scaffold as their own concern; the decision is recorded here so it is not lost.)
 
 ---
 
@@ -264,15 +264,15 @@ Scope statement: this is a private simulator, not a financial institution — bu
 - **On tag:** build and push images to **GHCR** (pinned digests referenced by compose); image scanning enabled.
 - **Compose:** default stack = engine + exchange + postgres; `observability` profile adds prometheus + grafana; harness runs offline (not a compose service in v1).
 - **README:** quickstart (`docker compose up`), config docs (the two TOMLs), security notes (localhost-bind default, exposure guidance), leaderboard section (auto-generated — §12).
-- **Changelog gate (§10.1):** every PR runs `scripts/changelog.py validate` + the fragment-presence `check`; the release job aggregates fragments at tag time.
+- **Changelog discipline (§10.1):** every user-facing PR updates the relevant per-part `CHANGELOG.md` directly; the release job lifts part entries into the root digest at tag time.
 
-### 10.1 Changelog fragments & version derivation
+### 10.1 Changelog & version derivation
 
-Release notes are built from **fragments**, not commit mining: every user-facing PR adds a small TOML fragment under `changelog.d/<area>/` (`engine` | `exchange` | `harness` | `benchmark` | `repo`; schema in `changelog.d/TEMPLATE.toml`, rules in `changelog.d/README.md`). CI enforces schema + presence on every PR (`scripts/changelog.py validate` / `check`); docs-only, `.github/**`-only, and lockfile-only PRs are exempt, and the `skip-changelog` label overrides.
+Release notes are written **directly into the changelogs**, not mined from commits: every user-facing PR edits the `CHANGELOG.md` of the part(s) it touches (`engine/` | `exchange/` | `harness/` | `benchmark/`, plus the root digest for repo-level entries), following Keep-a-Changelog sections (`Added` | `Changed` | `Fixed` | `Removed` | …) under an `[Unreleased]` heading. Docs-only, `.github/**`-only, and lockfile-only PRs are exempt; the `skip-changelog` label overrides.
 
-- **Consumption.** A component tag runs `build --part <area>`, rendering that area's fragments into `<area>/CHANGELOG.md` (Keep-a-Changelog sections; breaking entries lifted to the top) and **deleting** them. A stack release runs `build --stack`, digesting component versions + repo-level entries into the root `CHANGELOG.md`; breaking entries are **copied** into the digest (component tags still consume them) and `repo/` fragments are consumed.
-- **Version derivation.** Component semver: any `breaking` fragment → major, non-breaking `added` → minor, else patch. Config changes move `config_version` (§3.3) rather than component semver. Benchmark changes move the `benchmark_spec` / `catalog_version` / `prompt_version` axes (§4.5 lineage); rubric-level changes are major and stand alone — the digest notes score incomparability, but a benchmark major never forces a stack major. Stack releases are digests of tested combinations: major when engine or exchange broke since the last stack tag, minor on any `added` fragment, patch when only config or fixes moved.
-- **Contract coupling.** The engine↔exchange published feed (§4.1) is schema-validated in both directions, so a genuinely coupled break fails CI on the untouched side; PRs touching the contract carry cross-referenced fragments in both `changelog.d/engine/` and `changelog.d/exchange/` (`refs`).
+- **Consumption.** A component tag moves that part's `[Unreleased]` entries under a new version heading in its `CHANGELOG.md`. A stack release digests component versions + repo-level entries into the root `CHANGELOG.md`; breaking entries are copied into the digest (part entries keep their own record).
+- **Version derivation.** Component semver: breaking change → major, non-breaking addition → minor, else patch. Config changes move `config_version` (§3.3) rather than component semver. Benchmark changes move the `benchmark_spec` / `catalog_version` / `prompt_version` axes (§4.5 lineage); rubric-level changes are major and stand alone — the digest notes score incomparability, but a benchmark major never forces a stack major. Stack releases are digests of tested combinations: major when engine or exchange broke since the last stack tag, minor on any new feature, patch when only config or fixes moved.
+- **Contract coupling.** The engine↔exchange published feed (§4.1) is schema-validated in both directions, so a genuinely coupled break fails CI on the untouched side; PRs touching the contract carry cross-referenced entries in both `engine/CHANGELOG.md` and `exchange/CHANGELOG.md`.
 
 ---
 
