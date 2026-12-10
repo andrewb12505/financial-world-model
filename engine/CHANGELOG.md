@@ -39,6 +39,9 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   `pr/`, `news/`), site chrome at `sites/<slug>.html.tera`, fragments under
   `fragments/`. Bodies render first and are wrapped by their site; the
   engine loads and checks the corpus at startup.
+- Contamination canary for template set v1 (`canary` in `set.toml`): a
+  leading Tera comment in every template file, and an HTML comment in every
+  rendered page, never part of the visible text.
 - Filings carry `period_end` (fiscal quarter end, always before the report
   date), `operating_income`, `income_tax` and `net_income` (losses
   untaxed). Statement line items (cost of revenue, R&D, SG&A) split costs
