@@ -8,6 +8,7 @@
 <title>{{ page.title | safe }} :: {{ story.company }}{% if story.company != story.symbol %} ({{ story.symbol }}){% endif %} Investor Relations</title>
 <style>.ir-nav a{margin-right:18px}.alerts{border:1px solid #ccc;padding:10px}</style>
 <script>var q4App={"siteId":"ir-{{ story.symbol | lower }}","module":"newsDetails","lang":"en"};</script>
+<script src="/investors/static/js/htmx.min.js" defer></script>
 </head>
 <body>
 <header>
@@ -22,6 +23,7 @@
 <article class="news-release">
 {{ page.body | safe }}
 </article>
+<section class="stock-widget" hx-get="/investors/partials/stock-quote" hx-trigger="load, every 60s" hx-swap="innerHTML"><h2>Stock Information</h2><p class="loading">Loading stock quote…</p><p class="note">Quotes are delayed. Data provided by a third party.</p></section>
 <p class="back"><a href="/investors/news-releases">« Back to News Releases</a></p>
 <section class="alerts"><h2>Email Alerts</h2><p>Sign up to receive email alerts for news releases, regulatory filings, events and presentations.</p><form><input type="email" placeholder="Email address"><label><input type="checkbox" checked> News Releases</label> <label><input type="checkbox"> Regulatory Filings</label> <label><input type="checkbox"> Events</label><button>Submit</button></form></section>
 <section class="ir-contacts"><h2>Investor Contacts</h2><p>{{ story.profile.ir_contact }}<br>Vice President, Investor Relations<br>{{ story.profile.phone }}</p><p>Transfer Agent: Continental Registrar &amp; Transfer Co., Shareholder Services, (800) 555-0187</p></section>

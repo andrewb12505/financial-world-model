@@ -42,6 +42,12 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 - Contamination canary for template set v1 (`canary` in `set.toml`): a
   leading Tera comment in every template file, and an HTML comment in every
   rendered page, never part of the visible text.
+- htmx placeholders in the outlet and investor-relations site wrappers:
+  each site loads htmx from its own host and lazy-loads widgets (comments,
+  more stories, video, ad slots, paywall meter, newsletter, audio,
+  recommendations, stock quote) from same-host paths. A parser that runs no
+  JavaScript sees only loading placeholders, as on modern sites. The
+  partials are not served yet; no placeholder carries article content.
 - Filings carry `period_end` (fiscal quarter end, always before the report
   date), `operating_income`, `income_tax` and `net_income` (losses
   untaxed). Statement line items (cost of revenue, R&D, SG&A) split costs

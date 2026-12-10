@@ -842,6 +842,40 @@ fn every_template_and_page_carries_the_canary() {
 }
 
 #[test]
+fn outlet_pages_carry_inert_htmx_placeholders() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = busy_world(16, dir.path());
+    let mut outlet_pages = 0;
+    for m in &w.state().media {
+        let gets: Vec<&str> = m
+            .html
+            .match_indices("hx-get=\"")
+            .map(|(i, _)| {
+                let v = &m.html[i + 8..];
+                &v[..v.find('"').unwrap()]
+            })
+            .collect();
+        if OUTLETS.iter().any(|o| o.slug == m.outlet) {
+            outlet_pages += 1;
+            assert!(m.html.contains("htmx") && m.html.contains("<script src="));
+            assert!(
+                gets.len() >= 2,
+                "{} has {} placeholders",
+                m.outlet,
+                gets.len()
+            );
+        }
+        // Placeholders point at the page's own host and never at articles:
+        // they load inert widgets, not content the page otherwise lacks.
+        for g in gets {
+            assert!(g.starts_with('/') && !g.starts_with("//"), "{g}");
+            assert!(!g.starts_with("/news/"), "{g}");
+        }
+    }
+    assert!(outlet_pages > 0);
+}
+
+#[test]
 fn clutter_links_only_to_earlier_articles_of_the_same_outlet() {
     let dir = tempfile::tempdir().unwrap();
     let w = busy_world(12, dir.path());

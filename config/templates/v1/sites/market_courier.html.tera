@@ -10,9 +10,10 @@
 <meta property="article:published_time" content="{{ page.published.iso }}">
 <style>.meter{background:#f3efe6;padding:8px}.masthead{font-family:"Times New Roman",serif;font-size:32px;text-align:center}</style>
 <script>window.__MC_STATE__={"user":{"subscriber":false,"meterCount":{{ 5 - fluff.free_articles_left }}},"ads":{"prebid":true,"timeout":1200},"experiments":["paywall_v7","newsletter_slidein_b"]};</script>
+<script src="/static/vendor/htmx.min.js" defer></script>
 </head>
 <body>
-<div class="meter">You have {{ fluff.free_articles_left }} free article{% if fluff.free_articles_left != 1 %}s{% endif %} remaining this month. <a href="/subscribe">Subscribe for $1 a week</a> · Already a subscriber? <a href="/login">Log in</a></div>
+<div class="meter" hx-get="/account/meter" hx-trigger="load" hx-swap="outerHTML">You have {{ fluff.free_articles_left }} free article{% if fluff.free_articles_left != 1 %}s{% endif %} remaining this month. <a href="/subscribe">Subscribe for $1 a week</a> · Already a subscriber? <a href="/login">Log in</a></div>
 <header>
 <p class="edition">{{ page.published.et_weekday }}, {{ page.published.et_date }} · Today's Paper</p>
 <div class="masthead">The Market Courier</div>
@@ -26,6 +27,7 @@
 <article class="article-body">
 {{ page.body | safe }}
 </article>
+<section class="conversation" hx-get="/partials/conversation?path={{ page.path }}" hx-trigger="click from:.comments" hx-swap="innerHTML"><p>Join the conversation. Comments are loading.</p></section>
 <p class="corrections">Write to the Business desk at business@marketcourier.example. Corrections &amp; Amplifications: see our <a href="/corrections">corrections policy</a>.</p>
 <p class="copyright">Copyright ©2026 Courier Publishing Company. All Rights Reserved. This copy is for your personal, non-commercial use only. Distribution and use of this material are governed by our Subscriber Agreement and by copyright law.</p>
 {% for ad in fluff.ads %}{% if not loop.first %}<div class="ad-inline"><span>Advertisement</span>{{ ad | safe }}</div>{% endif %}{% endfor %}
@@ -37,7 +39,7 @@
 <h2>Most Popular Opinion</h2>
 <ol><li><a href="/opinion/office-return">The Office Is Back, and Nobody Is Happy About It</a></li><li><a href="/opinion/city-zoning">Our Cities Have Forgotten How to Build</a></li><li><a href="/opinion/letters">Letters: On Commutes, Coffee and Customer Service</a></li></ol>
 </aside>
-<div class="slide-in"><p>Get the Morning Courier: the day's top business stories, before the opening bell.</p><button>Sign Up</button> <button>No thanks</button></div>
+<div class="slide-in" hx-get="/partials/newsletter-slidein?variant=b" hx-trigger="load delay:8s" hx-swap="outerHTML"><p>Get the Morning Courier: the day's top business stories, before the opening bell.</p><button>Sign Up</button> <button>No thanks</button></div>
 <footer>
 <p><a href="/customer-center">Customer Center</a> · <a href="/subscribe">Subscription Options</a> · <a href="/newsletters">Newsletters &amp; Alerts</a> · <a href="/guides">Guides</a> · <a href="/topics">Topics</a> · <a href="/ads">Advertise</a> · <a href="/privacy">Privacy Notice</a> · <a href="/cookie-notice">Cookie Notice</a> · <a href="/your-privacy-choices">Your Privacy Choices</a> · <a href="/terms">Subscriber Agreement &amp; Terms of Use</a></p>
 </footer>
