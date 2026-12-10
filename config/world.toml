@@ -1,0 +1,65 @@
+# World configuration — injected at startup, immutable for the life of a run.
+# Unknown keys are rejected. Omitted sections take the documented defaults in
+# engine/src/config.rs; the values below restate them so they are visible and
+# tunable here.
+
+# Master seed. Same seed + same config + same baseline = bit-identical world.
+seed = 20261210
+
+# Baseline Parquet directory (relative to this file): Nasdaq hourly bars
+# through the 2026-12-09 close, which is simulation day 0.
+baseline_dir = "v1"
+
+[calibration]
+window_start = "2026-01-01"
+window_end = "2026-12-31"
+winsor_lower = 0.01
+winsor_upper = 0.99
+min_returns = 20
+
+[sectors]
+# Baseline corporations are grouped into `count` sectors by how their prices
+# move together (market effect removed); names are a seeded draw from a pool
+# of generic product sectors (engine/src/sectors.rs).
+count = 12
+max_iterations = 100
+
+[private]
+# Hidden, unlisted corporations competing with the public baseline for
+# sector demand. Each is sized from a random public peer in its sector
+# (× size_scale × log-normal noise) and clamped to that sector's public
+# range: the baseline market bounds what is feasible. They never report.
+count = 500
+size_scale = 0.5
+size_noise_sd = 0.5
+
+[corporate]
+total_quarterly_demand = 6.0e12
+# Share of a listed company's value traded per session; public implied net
+# worth = average dollar volume / turnover (≈ market cap).
+public_daily_turnover = 0.008
+operating_margin_mean = 0.10
+operating_margin_sd = 0.08
+cash_quarters_min = 0.5
+cash_quarters_max = 4.0
+sentiment_sd = 0.25
+alignment_sd = 0.30
+spin_alpha = 2.0
+spin_beta = 5.0
+earnings_spread_sessions = 63
+
+[politics]
+lean_sd = 0.08
+turnout_mean = 0.85
+turnout_sd = 0.02
+poll_noise_sd = 0.02
+poll_margin_of_error = 0.03
+congress_seats = 435
+seat_sensitivity = 1.0
+seat_noise_sd = 0.03
+
+[government]
+corp_tax_rate = 0.21
+headcount = 2200000
+workload_ratio_mean = 1.02
+workload_ratio_sd = 0.02
