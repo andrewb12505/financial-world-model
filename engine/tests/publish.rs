@@ -20,7 +20,17 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 const TOKEN: &str = "test-token";
-const KEY: &str = "0123456789abcdef0123456789abcdef-test-key";
+
+/// A fresh random HMAC key for one test: hex of 32 bytes from the OS. No
+/// key material lives in the source (code scanning rightly flags
+/// hard-coded keys); the tests only need the two sides to agree.
+fn random_key() -> String {
+    let mut bytes = [0u8; 32];
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut bytes))
+        .unwrap();
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
 
 /// One request as the stand-in exchange received it.
 struct Request {
@@ -75,11 +85,11 @@ fn exchange(statuses: Vec<u16>) -> (String, mpsc::Receiver<Request>) {
     (url, rx)
 }
 
-fn config(url: String, attempts: u32) -> PublisherConfig {
+fn config(url: String, key: &str, attempts: u32) -> PublisherConfig {
     PublisherConfig {
         endpoint: url,
         token: Secret::new(TOKEN),
-        key: Secret::new(KEY),
+        key: Secret::new(key),
         retry: RetryPolicy {
             attempts,
             base_delay: Duration::ZERO,
@@ -122,7 +132,8 @@ fn delivers_a_signed_batch_of_public_documents() {
     let dir = tempfile::tempdir().unwrap();
     let w = world(dir.path());
     let (url, rx) = exchange(vec![204]);
-    let mut p = Publisher::new(config(url, 1));
+    let key = random_key();
+    let mut p = Publisher::new(config(url, &key, 1));
     let as_of = latest(&w);
     assert_eq!(p.publish(&w, as_of).unwrap(), w.state().media.len());
     assert_eq!(p.acknowledged(), 1);
@@ -133,7 +144,7 @@ fn delivers_a_signed_batch_of_public_documents() {
     assert_eq!(r.headers["content-type"], "application/json");
     assert_eq!(r.headers["x-fwm-sequence"], "1");
     // The signature covers the exact body bytes.
-    let mut mac = Hmac::<Sha256>::new_from_slice(KEY.as_bytes()).unwrap();
+    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).unwrap();
     mac.update(&r.body);
     let hex = r.headers["x-fwm-signature"]
         .strip_prefix("sha256=")
@@ -182,7 +193,7 @@ fn sends_only_documents_that_are_new_and_visible() {
     assert!(early < media.len());
 
     let (url, rx) = exchange(vec![204, 204]);
-    let mut p = Publisher::new(config(url, 1));
+    let mut p = Publisher::new(config(url, &random_key(), 1));
     assert_eq!(p.publish(&w, first).unwrap(), early);
     assert_eq!(p.publish(&w, latest(&w)).unwrap(), media.len() - early);
     // Nothing new: no request at all (the stand-in has stopped listening).
@@ -205,7 +216,7 @@ fn transient_failures_are_retried_and_resent_unchanged() {
     let dir = tempfile::tempdir().unwrap();
     let w = world(dir.path());
     let (url, rx) = exchange(vec![500, 503, 204]);
-    let mut p = Publisher::new(config(url, 2));
+    let mut p = Publisher::new(config(url, &random_key(), 2));
     let as_of = latest(&w);
     match p.publish(&w, as_of) {
         Err(PublishError::Undelivered {
@@ -228,7 +239,7 @@ fn rejections_fail_at_once() {
     let dir = tempfile::tempdir().unwrap();
     let w = world(dir.path());
     let (url, rx) = exchange(vec![401, 204]);
-    let mut p = Publisher::new(config(url, 3));
+    let mut p = Publisher::new(config(url, &random_key(), 3));
     match p.publish(&w, latest(&w)) {
         Err(PublishError::Rejected {
             sequence: 1,
@@ -254,7 +265,8 @@ fn configuration_comes_from_the_environment() {
         "http://exchange:8080/in".to_owned(),
     );
     let token = ("FWM_PUBLISH_TOKEN", TOKEN.to_owned());
-    let key = ("FWM_PUBLISH_KEY", KEY.to_owned());
+    let secret_key = random_key();
+    let key = ("FWM_PUBLISH_KEY", secret_key.clone());
 
     // No endpoint: publishing is off.
     assert!(
@@ -268,12 +280,16 @@ fn configuration_comes_from_the_environment() {
     assert_eq!(cfg.endpoint, "http://exchange:8080/in");
     // Secrets never print.
     let shown = format!("{cfg:?}");
-    assert!(!shown.contains(TOKEN) && !shown.contains(KEY), "{shown}");
+    assert!(
+        !shown.contains(TOKEN) && !shown.contains(&secret_key),
+        "{shown}"
+    );
 
     // A secret file wins over the plain variable.
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("key");
-    std::fs::write(&file, format!("{}\n", "k".repeat(40))).unwrap();
+    let file_key = random_key();
+    std::fs::write(&file, format!("{file_key}\n")).unwrap();
     let cfg = PublisherConfig::from_lookup(env(&[
         url.clone(),
         token.clone(),
@@ -284,7 +300,7 @@ fn configuration_comes_from_the_environment() {
     .unwrap();
     assert_eq!(
         engine::publish::signature(&cfg.key, b"x").unwrap(),
-        engine::publish::signature(&Secret::new("k".repeat(40)), b"x").unwrap()
+        engine::publish::signature(&Secret::new(file_key.as_str()), b"x").unwrap()
     );
 
     // Missing or weak secrets, or a non-HTTP endpoint, are errors whose
@@ -295,7 +311,7 @@ fn configuration_comes_from_the_environment() {
         vec![
             url.clone(),
             token.clone(),
-            ("FWM_PUBLISH_KEY", "short".into()),
+            ("FWM_PUBLISH_KEY", secret_key[..16].to_owned()),
         ],
         vec![
             ("FWM_EXCHANGE_INGEST_URL", "exchange:8080".into()),
@@ -311,6 +327,8 @@ fn configuration_comes_from_the_environment() {
         let err = PublisherConfig::from_lookup(env(&bad)).unwrap_err();
         let msg = err.to_string();
         assert!(matches!(err, PublishError::Config(_)), "{msg}");
-        assert!(!msg.contains(TOKEN) && !msg.contains(KEY) && !msg.contains("short"));
+        assert!(
+            !msg.contains(TOKEN) && !msg.contains(&secret_key) && !msg.contains(&secret_key[..16])
+        );
     }
 }
