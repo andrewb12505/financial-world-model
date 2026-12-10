@@ -33,8 +33,9 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   link only to the same outlet's earlier, already-published articles.
   Several article variants per kind; an outlet avoids repeating a variant
   on the same day.
-- Template corpus in `config/templates/` (`templates_dir` in `world.toml`):
-  bodies at `<channel>/<category>/<kind>/<name>.html.tera` (`filing/`,
+- Template set `v1` in `config/templates/v1/` (`templates_dir` in
+  `world.toml`; manifest in `set.toml`), the set the initial benchmark
+  version ships with. Later wording changes go into a new set. Bodies at `<channel>/<category>/<kind>/<name>.html.tera` (`filing/`,
   `pr/`, `news/`), site chrome at `sites/<slug>.html.tera`, fragments under
   `fragments/`. Bodies render first and are wrapped by their site; the
   engine loads and checks the corpus at startup.

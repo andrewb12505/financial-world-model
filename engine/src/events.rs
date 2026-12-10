@@ -49,7 +49,7 @@ pub enum EventScope {
 }
 
 impl EventScope {
-    /// Template directory for the category (`config/templates/<channel>/<dir>/…`).
+    /// Template directory for the category (`config/templates/<set>/<channel>/<dir>/…`).
     pub fn dir(self) -> &'static str {
         match self {
             EventScope::MacroGlobal => "macro",

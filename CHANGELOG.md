@@ -27,4 +27,5 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 - engine: five starter events, each published as primary-source documents
   (10-Q, press release, public law, award notice, poll topline, data
   release) and covered by multiple fictional news outlets with generalized
-  figures and realistic page clutter (`config/templates/`).
+  figures and realistic page clutter (template set v1,
+  `config/templates/v1/`).

@@ -1,5 +1,5 @@
 //! Starter events, their primary-source documents and their coverage,
-//! rendered from the repository's template corpus (`config/templates`).
+//! rendered from the repository's template set (`config/templates/v1`).
 //!
 //! The honesty checks read figures back out of the HTML with parsers that
 //! are independent of the engine's formatters and compare them to hidden

@@ -175,9 +175,9 @@ pub fn config_with_private(seed: u64, dir: &Path, n: u32) -> WorldConfig {
     cfg
 }
 
-/// The repository's template corpus (`config/templates`).
+/// The repository's current template set (`config/templates/v1`).
 pub fn templates_dir() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../config/templates")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../config/templates/v1")
 }
 
 pub fn config(seed: u64, dir: &Path) -> WorldConfig {
