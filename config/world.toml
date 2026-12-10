@@ -17,15 +17,21 @@ winsor_lower = 0.01
 winsor_upper = 0.99
 min_returns = 20
 
+[sectors]
+# Baseline corporations are grouped into `count` sectors by how their prices
+# move together (market effect removed); names are a seeded draw from a pool
+# of generic product sectors (engine/src/sectors.rs).
+count = 12
+max_iterations = 100
+
 [corporate]
-sector_quarterly_demand = 6.0e12
+total_quarterly_demand = 6.0e12
 operating_margin_mean = 0.10
 operating_margin_sd = 0.08
 cash_quarters_min = 0.5
 cash_quarters_max = 4.0
 sentiment_sd = 0.25
 alignment_sd = 0.30
-alignment_perception_noise_sd = 0.15
 spin_alpha = 2.0
 spin_beta = 5.0
 earnings_spread_sessions = 63

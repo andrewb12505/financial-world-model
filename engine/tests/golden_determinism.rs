@@ -83,8 +83,22 @@ fn every_baseline_ticker_enters_round_one_listed() {
         assert_eq!(t.current_price.to_bits(), last.close.to_bits());
         assert_eq!(t.last_close_at, last.bar_end());
     }
-    let shares: f64 = s.corps.iter().map(|c| c.market_share).sum();
-    assert!((shares - 1.0).abs() < 1e-12);
+    // Market shares sum to 1 within each sector; demand sums to the total.
+    for sector in &s.sectors {
+        let shares: f64 = s
+            .corps
+            .iter()
+            .filter(|c| c.sector_id == sector.sector_id)
+            .map(|c| c.market_share)
+            .sum();
+        assert!(
+            shares == 0.0 || (shares - 1.0).abs() < 1e-12,
+            "{}",
+            sector.name
+        );
+    }
+    let demand: f64 = s.sectors.iter().map(|x| x.quarterly_demand).sum();
+    assert!((demand - 6.0e12).abs() < 1.0);
     // CCC is too sparse to calibrate on its own.
     assert!(matches!(
         s.market.tickers[2].calibration,
@@ -99,6 +113,37 @@ fn every_baseline_ticker_enters_round_one_listed() {
 /// The pinned reference fingerprint of the standard fixture at seed 42.
 /// A change here means every world built from a seed has changed: update it
 /// only for a deliberate, reviewed change to initialization or the RNG.
+/// Sectors: the configured count, distinct seeded names, every corporation
+/// in a valid sector; the names (not the clustering) change with the seed.
+#[test]
+fn sectors_are_assigned_and_named_from_the_seed() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = standard_baseline(dir.path());
+    let a = World::initialize(b.clone(), &config(5, dir.path())).unwrap();
+    let s = a.state();
+    assert_eq!(s.sectors.len(), 2);
+    assert_ne!(s.sectors[0].name, s.sectors[1].name);
+    assert!(
+        s.corps
+            .iter()
+            .all(|c| usize::from(c.sector_id.0) < s.sectors.len())
+    );
+    // AAA and BBB cluster; CCC is too sparse and draws at random.
+    assert_eq!(a.sector_report().clustered, 2);
+    assert_eq!(a.sector_report().random, 1);
+    let names = |w: &World| {
+        w.state()
+            .sectors
+            .iter()
+            .map(|x| x.name.clone())
+            .collect::<Vec<_>>()
+    };
+    let other = (6..40)
+        .map(|seed| World::initialize(b.clone(), &config(seed, dir.path())).unwrap())
+        .any(|w| names(&w) != names(&a));
+    assert!(other, "sector names never vary with the seed");
+}
+
 #[test]
 fn golden_fingerprint() {
     let dir = tempfile::tempdir().unwrap();
@@ -107,4 +152,4 @@ fn golden_fingerprint() {
     assert_eq!(w.fingerprint_hex().unwrap(), GOLDEN_SEED_42);
 }
 
-const GOLDEN_SEED_42: &str = "842c2416bb71bf2d1d5e09834028ef999a6a1e5e6b964cda1192d0a4fc4e8735";
+const GOLDEN_SEED_42: &str = "6e9fbbbf316538cacc38165803114f182ad76e04e48c36e9472df950d73a06a0";

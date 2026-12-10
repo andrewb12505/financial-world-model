@@ -47,6 +47,7 @@ fn main() -> Result<()> {
     let world = World::initialize(baseline, &cfg).context("initializing world")?;
     let state = world.state();
     let (calibrated, fallback) = calibration_summary(state);
+    let sectors = world.sector_report();
     info!(
         seed = cfg.seed.0,
         day0 = %world.day0(),
@@ -55,6 +56,12 @@ fn main() -> Result<()> {
         corporations = state.corps.len(),
         calibrated,
         fallback,
+        sectors = state.sectors.len(),
+        sector_clustered = sectors.clustered,
+        sector_random = sectors.random,
+        sector_cohesion = sectors.cohesion,
+        sector_separation = sectors.separation,
+        sector_iterations = sectors.iterations,
         fingerprint = %world.fingerprint_hex()?,
         elapsed_ms = started.elapsed().as_millis() as u64,
         "world initialized"

@@ -23,8 +23,17 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   `MediaItem`). §1 and §6 are deferred.
 - Calibration (`calibration`): winsorized daily drift/volatility, market
   beta and intraday volume/variance profile from 2026 baseline history.
-- Observation boundary (`public`): sealed `Publishable` trait; separate
-  public view types with no internal ids; `as_of` disclosure timing.
+- Observation boundary (`public`): two outbound channels only: raw market
+  data (quotes, hourly bars) and Tera-rendered documents. No structured
+  fundamentals, politics, sectors, estimates or alignment ever leave the
+  engine; sealed `Publishable` trait; no internal ids; `as_of` disclosure
+  timing.
+- Document rendering (`render`): Tera with `preserve_order` (deterministic
+  map iteration), mandatory autoescaping, strict undefined variables, and
+  sorted directory loading.
+- Sector assignment (`sectors`): baseline corporations grouped by
+  co-movement (market-residual returns, seeded spherical k-means); names
+  drawn from a seeded pool; thin histories get a seeded random sector.
 - `World::initialize`: every baseline ticker enters round 1 as a listed,
   tradable corporation at its final real close; state fingerprint for
   determinism tests.
@@ -39,6 +48,9 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   test (`cargo test --release --test real_baseline -- --ignored`).
 
 ### Changed
+
+- `tera` built with `preserve_order` so rendered documents are identical for
+  identical seeds.
 
 - `serde_json` built with `float_roundtrip` so published floats parse back
   bit-exactly.

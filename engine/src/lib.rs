@@ -1,9 +1,11 @@
 //! Financial World Model simulation engine.
 //!
-//! All hidden state lives here, in memory. The only data that leaves the
-//! engine while it runs is what a person at a public exchange could see:
-//! the [`public`] module is that boundary, and its sealed
-//! [`public::Publishable`] trait is the only way out.
+//! All hidden state lives here, in memory. Only what a person could see on
+//! the public internet leaves the engine while it runs, through two channels
+//! defined in [`public`]: raw **market data** (quotes and hourly bars) sent
+//! to the exchange, and Tera-rendered **documents** ([`render`]: earnings
+//! reports, filings, news, social posts) that the agent must read and
+//! interpret. The sealed [`public::Publishable`] trait is the only way out.
 //!
 //! # Schema map
 //!
@@ -11,10 +13,11 @@
 //! |---|---|---|
 //! | baseline | [`baseline`] | real Nasdaq hourly history (`config/v1`), parsed once, immutable |
 //! | §2 market & pricing | [`market`] (+ [`calibration`]) | `TickerState`, `HourlyBar`, intraday profile |
-//! | §3 corporate | [`corp`] | `CorpState`, filings, sectors |
+//! | §3 corporate | [`corp`] (+ [`sectors`]) | `CorpState`, filings, sectors grouped by co-movement |
 //! | §4 politics & government | [`politics`] | `PoliticsState`, `GovState`, contracts |
 //! | §5 events & media | [`events`] | `EventRecord`, `MediaItem` |
-//! | public projection | [`public`] | exchange-visible views only |
+//! | public projection | [`public`] | market data + published documents only |
+//! | documents | [`render`] | Tera templates → HTML pages |
 //! | determinism | [`rng`] | master seed → addressed ChaCha8 sub-streams |
 //! | time | [`clock`] | UTC [`clock::SimTime`], 24-hour clock, Nasdaq session calendar |
 //!
@@ -40,5 +43,7 @@ pub mod ids;
 pub mod market;
 pub mod politics;
 pub mod public;
+pub mod render;
 pub mod rng;
+pub mod sectors;
 pub mod world;

@@ -173,6 +173,11 @@ pub fn config(seed: u64, dir: &Path) -> WorldConfig {
         seed: MasterSeed(seed),
         baseline_dir: dir.to_path_buf(),
         calibration: Default::default(),
+        // Only AAA and BBB have enough history to cluster.
+        sectors: engine::sectors::SectorParams {
+            count: 2,
+            ..Default::default()
+        },
         corporate: Default::default(),
         politics: Default::default(),
         government: Default::default(),

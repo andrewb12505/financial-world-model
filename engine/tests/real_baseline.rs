@@ -82,4 +82,54 @@ fn real_baseline_initializes_deterministically() {
             .iter()
             .all(|t| t.base_daily_vol.is_finite())
     );
+
+    // Day-0 prices against references computed independently with pyarrow
+    // from the raw files (last regular-session print per ticker): liquid
+    // names, a mid-session last print (AAAP), a ticker that stopped days
+    // early (SUMAU), and the stalest ticker in the dump (CRNX, 2026-08-31).
+    // Stale tickers still enter round 1 at their last real price.
+    let expect = [
+        ("AAPL", 352.5, "2026-12-09T21:00:00Z"),
+        ("MSFT", 457.85, "2026-12-09T21:00:00Z"),
+        ("NVDA", 132.9056, "2026-12-09T21:00:00Z"),
+        ("AAAP", 25.2601, "2026-12-09T18:00:00Z"),
+        ("SUMAU", 10.25, "2026-12-04T15:00:00Z"),
+        ("CRNX", 84.95, "2026-08-31T20:00:00Z"),
+    ];
+    let ticker = |sym: &str| {
+        s.market
+            .by_symbol(&engine::ids::Symbol::new(sym).unwrap())
+            .unwrap_or_else(|| panic!("{sym} missing from round 1"))
+    };
+    for (sym, close, at) in expect {
+        let t = ticker(sym);
+        assert_eq!(t.last_close, close, "{sym}");
+        assert_eq!(t.last_close_at.to_string(), at, "{sym}");
+        assert!(t.is_tradable, "{sym}");
+    }
+
+    // Sectors group genuine peers: co-movement clustering puts recognizable
+    // industry groups together (their names are random labels), and
+    // cohesion clearly beats separation. A time-shuffled null control gave a
+    // gap of ~0.045 versus ~0.14 here.
+    let sector = |sym: &str| s.corps[ticker(sym).corp_id.0 as usize].sector_id;
+    for group in [
+        &[
+            "NVDA", "AMD", "AVGO", "MU", "INTC", "QCOM", "AMAT", "LRCX", "KLAC", "MRVL",
+        ][..],
+        &[
+            "VRTX", "REGN", "GILD", "AMGN", "BIIB", "ALNY", "INCY", "BMRN",
+        ][..],
+        &[
+            "HBAN", "ZION", "CBSH", "WTFC", "UMBF", "COLB", "OZK", "FULT",
+        ][..],
+    ] {
+        assert!(
+            group.iter().all(|g| sector(g) == sector(group[0])),
+            "{group:?} split"
+        );
+    }
+    let r = a.sector_report();
+    assert!(r.cohesion - r.separation > 0.1, "{r:?}");
+    assert_eq!(s.sectors.len(), 12);
 }

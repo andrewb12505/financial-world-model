@@ -1,9 +1,10 @@
 //! Schema §5 — Events, Shocks & Tera Media Layer (`EventRecord`, `MediaItem`).
 //!
 //! Events are ground truth: every field of an [`EventRecord`] is internal.
-//! Publications ([`MediaItem`]) carry hidden provenance (event link,
-//! template, epistemic label, bias); the public sees only channel, text,
-//! subjects and time through [`crate::public::PublicMediaItem`].
+//! Publications ([`MediaItem`]) are Tera-rendered HTML pages with hidden
+//! provenance (event link, template, epistemic label, bias, subjects); the
+//! public sees only the page, its channel and its time, through
+//! [`crate::public::PublishedDocument`].
 //!
 //! **Events run on the full 24-hour clock.** `occurred_at` and
 //! `published_at` may fall on any hour, overnight, weekends and holidays
@@ -21,12 +22,13 @@
 //! | `template_id` | [`TemplateId`] | internal |
 //! | `epistemic_label` | [`EpistemicLabel`] | internal |
 //! | `bias_axis` | [`MediaItem::bias_axis`] | internal |
-//! | `headline & body` | [`MediaItem::headline`], [`MediaItem::body`] | public |
+//! | `headline & body` | inside [`MediaItem::html`] (rendered by [`crate::render`]) | public |
 //! | `published_at` | [`MediaItem::published_at`] | public |
 //!
 //! Added: [`EventTarget`] (what the shock applies to), `name` (the event's
 //! front-facing name for the run log), `occurred_at`, and the media item's
-//! own id and subjects.
+//! own id and subjects (internal: which corporations a page is about is for
+//! the agent to read, not to be told).
 
 use crate::clock::SimTime;
 use crate::ids::{CorpId, EventId, MediaId, SectorId};
@@ -118,7 +120,7 @@ pub enum EpistemicLabel {
 #[serde(transparent)]
 pub struct TemplateId(pub String);
 
-/// A publication (schema §5): rendered text plus hidden provenance.
+/// A publication (schema §5): a rendered page plus hidden provenance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MediaItem {
     /// Public id, independent of `event_id`.
@@ -133,12 +135,10 @@ pub struct MediaItem {
     /// Directional slant, `[-1, 1]` (partisan or corporate positivity).
     /// Internal.
     pub bias_axis: f64,
-    /// Corporations the piece is about (published as symbols/names).
+    /// Corporations the piece is about. Internal (for the evaluator).
     pub subjects: Vec<CorpId>,
-    /// Rendered text. Public.
-    pub headline: String,
-    /// Rendered text. Public.
-    pub body: String,
+    /// The rendered HTML page, headline and body included. Public.
+    pub html: String,
     /// When the item becomes visible (includes reporting lag). Any hour.
     /// Public.
     pub published_at: SimTime,

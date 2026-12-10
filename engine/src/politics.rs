@@ -1,21 +1,23 @@
 //! Schema §4 — Political, Legislative & Government Operations
 //! (`PoliticsState`, `GovState`).
 //!
-//! Hidden state; the public sees polls, election and legislative outcomes,
-//! enacted policy and awarded contracts through [`crate::public`].
+//! **All hidden state.** Citizens learn about polls, election results,
+//! enacted policy and contract awards from documents the engine renders
+//! (news coverage, official notices; see [`crate::render`]), never as
+//! structured data.
 //!
-//! | schema field | here | visibility |
+//! | schema field | here | how the public learns of it |
 //! |---|---|---|
-//! | `voter_lean` | [`PoliticsState::voter_lean`] | internal |
-//! | `voter_turnout` | [`PoliticsState::voter_turnout`] | internal |
-//! | `polling_estimate & moe` | [`Poll`] | public |
-//! | `executive_party` | [`PoliticsState::executive_party`] | public |
-//! | `congress_seats_a / b` | [`CongressSeats`] | public |
-//! | `corp_tax_rate` | [`GovState::corp_tax_rate`] | public |
-//! | `sector_subsidies` | [`GovState::sector_subsidies`] | public |
-//! | `gov_headcount` | [`GovState::gov_headcount`] | internal |
-//! | `gov_staffing_deficit` | [`GovState::staffing_deficit`] (derived) | public (summary) |
-//! | `active_contracts` | [`Contract`] | public, awardee shown by name/symbol |
+//! | `voter_lean` | [`PoliticsState::voter_lean`] | never; polls are noisy readings |
+//! | `voter_turnout` | [`PoliticsState::voter_turnout`] | never; polls and results |
+//! | `polling_estimate & moe` | [`Poll`] | poll write-ups |
+//! | `executive_party` | [`PoliticsState::executive_party`] | election coverage |
+//! | `congress_seats_a / b` | [`CongressSeats`] | election coverage |
+//! | `corp_tax_rate` | [`GovState::corp_tax_rate`] | legislative coverage, official notices |
+//! | `sector_subsidies` | [`GovState::sector_subsidies`] | legislative coverage |
+//! | `gov_headcount` | [`GovState::gov_headcount`] | never directly |
+//! | `gov_staffing_deficit` | [`GovState::staffing_deficit`] (derived) | RFP notices, coverage |
+//! | `active_contracts` | [`Contract`] | award notices |
 //!
 //! Added: `gov_workload` (the deficit is defined as workload minus headcount,
 //! so workload must exist), contract ids and award times, and the poll's
@@ -86,11 +88,11 @@ pub struct PoliticsState {
     pub voter_lean: f64,
     /// V_t: participating voter fraction (≈0.85). Internal.
     pub voter_turnout: f64,
-    /// Most recent published poll. Public.
+    /// Most recent published poll.
     pub latest_poll: Option<Poll>,
-    /// Holder of the presidency (changes at 4-year inaugurations). Public.
+    /// Holder of the presidency (changes at 4-year inaugurations).
     pub executive_party: Party,
-    /// Chamber split (changes at 2-year elections). Public.
+    /// Chamber split (changes at 2-year elections).
     pub congress: CongressSeats,
 }
 
@@ -98,7 +100,7 @@ pub struct PoliticsState {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Contract {
     pub contract_id: ContractId,
-    /// Awardee. Internal id; published as the awardee's name/symbol.
+    /// Awardee.
     pub corp_id: CorpId,
     pub sector_id: SectorId,
     /// Total award value, USD.
@@ -111,21 +113,21 @@ pub struct Contract {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GovState {
     /// τ_corp: enacted federal corporate tax rate; changes only when a bill
-    /// passes. Public.
+    /// passes.
     pub corp_tax_rate: f64,
-    /// Enacted per-sector credit (+) or burden (−), as a rate. Public.
+    /// Enacted per-sector credit (+) or burden (−), as a rate.
     pub sector_subsidies: BTreeMap<SectorId, f64>,
     /// Government employees. Internal.
     pub gov_headcount: u32,
     /// Administrative workload, in headcount-equivalents. Internal.
     pub gov_workload: u32,
-    /// Awarded, unexpired contracts. Public.
+    /// Awarded, unexpired contracts.
     pub active_contracts: Vec<Contract>,
 }
 
 impl GovState {
     /// Shortfall of headcount against workload as a fraction of workload,
-    /// `[0, 1]` (0 when fully staffed). Public (summary); a positive deficit
+    /// `[0, 1]` (0 when fully staffed); a positive deficit
     /// is what triggers outsourcing RFPs.
     pub fn staffing_deficit(&self) -> f64 {
         if self.gov_workload == 0 {

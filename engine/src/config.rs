@@ -11,6 +11,7 @@
 
 use crate::calibration::CalibrationParams;
 use crate::rng::MasterSeed;
+use crate::sectors::SectorParams;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -42,6 +43,8 @@ pub struct WorldConfig {
     #[serde(default)]
     pub calibration: CalibrationParams,
     #[serde(default)]
+    pub sectors: SectorParams,
+    #[serde(default)]
     pub corporate: CorporateInit,
     #[serde(default)]
     pub politics: PoliticsInit,
@@ -53,9 +56,10 @@ pub struct WorldConfig {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct CorporateInit {
-    /// Quarterly demand (USD) of the unclassified baseline sector, split
-    /// across corporations by market share.
-    pub sector_quarterly_demand: f64,
+    /// Total quarterly demand (USD) across all sectors. Split between sectors
+    /// by their members' combined dollar volume, then within a sector by
+    /// market share.
+    pub total_quarterly_demand: f64,
     /// Operating margin ~ Normal(mean, sd), clamped to [-0.5, 0.6].
     pub operating_margin_mean: f64,
     pub operating_margin_sd: f64,
@@ -64,10 +68,8 @@ pub struct CorporateInit {
     pub cash_quarters_max: f64,
     /// Latent sentiment ~ Normal(0, sd), clamped to [-1, 1].
     pub sentiment_sd: f64,
-    /// True party alignment ~ Normal(0, sd), clamped to [-1, 1].
+    /// Party alignment ~ Normal(0, sd), clamped to [-1, 1]. Never published.
     pub alignment_sd: f64,
-    /// Published alignment = true + Normal(0, sd), clamped.
-    pub alignment_perception_noise_sd: f64,
     /// Spin propensity ~ Beta(alpha, beta).
     pub spin_alpha: f64,
     pub spin_beta: f64,
@@ -78,14 +80,13 @@ pub struct CorporateInit {
 impl Default for CorporateInit {
     fn default() -> Self {
         Self {
-            sector_quarterly_demand: 6.0e12,
+            total_quarterly_demand: 6.0e12,
             operating_margin_mean: 0.10,
             operating_margin_sd: 0.08,
             cash_quarters_min: 0.5,
             cash_quarters_max: 4.0,
             sentiment_sd: 0.25,
             alignment_sd: 0.30,
-            alignment_perception_noise_sd: 0.15,
             spin_alpha: 2.0,
             spin_beta: 5.0,
             earnings_spread_sessions: 63,
@@ -173,9 +174,10 @@ impl WorldConfig {
         let bad = |m: &str| Err(ConfigError::Invalid(m.to_owned()));
         let nonneg = |v: f64| v.is_finite() && v >= 0.0;
         self.calibration.validate().map_err(ConfigError::Invalid)?;
+        self.sectors.validate().map_err(ConfigError::Invalid)?;
         let c = &self.corporate;
-        if !(nonneg(c.sector_quarterly_demand) && c.sector_quarterly_demand > 0.0) {
-            return bad("corporate.sector_quarterly_demand must be > 0");
+        if !(nonneg(c.total_quarterly_demand) && c.total_quarterly_demand > 0.0) {
+            return bad("corporate.total_quarterly_demand must be > 0");
         }
         if !(c.operating_margin_mean.is_finite() && nonneg(c.operating_margin_sd)) {
             return bad("corporate.operating_margin_* must be finite, sd >= 0");
@@ -183,14 +185,7 @@ impl WorldConfig {
         if !(nonneg(c.cash_quarters_min) && c.cash_quarters_min < c.cash_quarters_max) {
             return bad("corporate.cash_quarters_min must be >= 0 and < cash_quarters_max");
         }
-        if ![
-            c.sentiment_sd,
-            c.alignment_sd,
-            c.alignment_perception_noise_sd,
-        ]
-        .into_iter()
-        .all(nonneg)
-        {
+        if ![c.sentiment_sd, c.alignment_sd].into_iter().all(nonneg) {
             return bad("corporate sd values must be >= 0");
         }
         if !(c.spin_alpha > 0.0 && c.spin_beta > 0.0) {

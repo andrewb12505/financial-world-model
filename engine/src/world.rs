@@ -25,14 +25,13 @@ use crate::baseline::Baseline;
 use crate::calibration::{self, CalibrationQuality, MarketCalibration};
 use crate::clock::{Date, SimTime, TradingCalendar, TradingDay};
 use crate::config::WorldConfig;
-use crate::corp::{
-    CorpState, Disclosed, Filing, FiscalQuarter, ListingStatus, SectorState, UNCLASSIFIED_SECTOR,
-};
+use crate::corp::{CorpState, Filing, FiscalQuarter, ListingStatus, SectorState};
 use crate::events::{EventRecord, MediaItem};
-use crate::ids::{CorpId, TickerId};
+use crate::ids::{CorpId, SectorId, TickerId};
 use crate::market::{BARS_PER_SESSION, MarketState, TickerState};
 use crate::politics::{CongressSeats, GovState, Party, PoliticsState, Poll};
 use crate::rng::{SeedTree, SimRng, StreamDomain};
+use crate::sectors::{SectorAssignment, SectorMethod, assign_sectors};
 use rand::RngExt;
 use rand_distr::{Beta, Distribution, Normal};
 use serde::Serialize;
@@ -77,7 +76,22 @@ pub struct World {
     seeds: SeedTree,
     baseline: Arc<Baseline>,
     calendar: TradingCalendar,
+    sector_report: SectorReport,
     state: WorldState,
+}
+
+/// Diagnostics from sector assignment (not simulation state).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SectorReport {
+    /// Corporations grouped by co-movement.
+    pub clustered: usize,
+    /// Corporations with too little history, given a seeded random sector.
+    pub random: usize,
+    pub iterations: u32,
+    /// Mean similarity to own sector centroid.
+    pub cohesion: f64,
+    /// Mean similarity to the closest other sector centroid.
+    pub separation: f64,
 }
 
 fn dist_err(what: &'static str) -> impl Fn(rand_distr::NormalError) -> WorldError {
@@ -102,13 +116,22 @@ impl World {
         let day0_close = SimTime::from_et(day0, 16, 0);
         let calib = calibration::calibrate(&baseline, &cfg.calibration);
 
+        let assignment = assign_sectors(&calib, &cfg.sectors, &seeds);
+        let clustered = assignment
+            .method
+            .iter()
+            .filter(|m| **m == SectorMethod::Clustered)
+            .count();
+        let sector_report = SectorReport {
+            clustered,
+            random: assignment.method.len() - clustered,
+            iterations: assignment.iterations,
+            cohesion: assignment.cohesion,
+            separation: assignment.separation,
+        };
+
         let market = init_market(&baseline, &calib);
-        let sectors = vec![SectorState {
-            sector_id: UNCLASSIFIED_SECTOR,
-            name: "Unclassified".into(),
-            quarterly_demand: cfg.corporate.sector_quarterly_demand,
-        }];
-        let corps = init_corps(&seeds, cfg, &market, &sectors[0], day0, day0_close)?;
+        let (sectors, corps) = init_corps(&seeds, cfg, &market, &assignment, day0, day0_close)?;
         let politics = init_politics(&seeds, cfg, day0_close)?;
         let gov = init_gov(&seeds, cfg)?;
 
@@ -116,6 +139,7 @@ impl World {
             seeds,
             baseline,
             calendar,
+            sector_report,
             state: WorldState {
                 round: 1,
                 now: day0_close,
@@ -154,6 +178,10 @@ impl World {
 
     pub fn seeds(&self) -> &SeedTree {
         &self.seeds
+    }
+
+    pub fn sector_report(&self) -> &SectorReport {
+        &self.sector_report
     }
 
     /// Day 0: the baseline's final session.
@@ -212,10 +240,6 @@ fn init_market(baseline: &Baseline, calib: &MarketCalibration) -> MarketState {
                 effective_drift: c.base_daily_drift / per_hour,
                 effective_vol: c.base_daily_vol / per_hour.sqrt(),
                 market_beta: c.market_beta,
-                // Calibrated from public price history, so the vendor
-                // estimate starts equal to it; they diverge as the
-                // simulation's true betas evolve.
-                market_beta_published: c.market_beta,
                 is_tradable: true,
             }
         })
@@ -246,18 +270,13 @@ fn init_corps(
     seeds: &SeedTree,
     cfg: &WorldConfig,
     market: &MarketState,
-    sector: &SectorState,
+    assignment: &SectorAssignment,
     day0: Date,
     day0_close: SimTime,
-) -> Result<Vec<CorpState>, WorldError> {
+) -> Result<(Vec<SectorState>, Vec<CorpState>), WorldError> {
     let c = &cfg.corporate;
     let sentiment = normal(0.0, c.sentiment_sd, "corporate.sentiment_sd")?;
     let alignment = normal(0.0, c.alignment_sd, "corporate.alignment_sd")?;
-    let perception = normal(
-        0.0,
-        c.alignment_perception_noise_sd,
-        "corporate.alignment_perception_noise_sd",
-    )?;
     let margin = normal(
         c.operating_margin_mean,
         c.operating_margin_sd,
@@ -268,8 +287,7 @@ fn init_corps(
         detail: e.to_string(),
     })?;
 
-    // Initial market share ∝ average dollar volume: the only size signal the
-    // baseline carries. Uniform if no ticker traded in the window.
+    // Size signal: average dollar volume, the only one the baseline carries.
     let dollar_volume: Vec<f64> = market
         .tickers
         .iter()
@@ -278,44 +296,66 @@ fn init_corps(
             if v.is_finite() && v > 0.0 { v } else { 0.0 }
         })
         .collect();
-    let total: f64 = dollar_volume.iter().sum();
-    let n = market.tickers.len().max(1) as f64;
+    let k = assignment.names.len();
+    let mut sector_dv = vec![0.0f64; k];
+    let mut sector_members = vec![0usize; k];
+    for (sector, dv) in assignment.sector_of.iter().zip(&dollar_volume) {
+        sector_dv[usize::from(sector.0)] += dv;
+        sector_members[usize::from(sector.0)] += 1;
+    }
+    let total_dv: f64 = sector_dv.iter().sum();
+
+    // Demand splits across sectors by combined dollar volume (evenly if no
+    // ticker traded); market share is within the sector.
+    let sectors: Vec<SectorState> = assignment
+        .names
+        .iter()
+        .enumerate()
+        .map(|(j, name)| SectorState {
+            sector_id: SectorId(j as u16),
+            name: name.clone(),
+            quarterly_demand: if total_dv > 0.0 {
+                c.total_quarterly_demand * sector_dv[j] / total_dv
+            } else {
+                c.total_quarterly_demand / k as f64
+            },
+        })
+        .collect();
     let period = last_completed_quarter(day0);
 
-    market
+    let corps = market
         .tickers
         .iter()
         .zip(&dollar_volume)
-        .map(|(t, &dv)| {
+        .zip(&assignment.sector_of)
+        .map(|((t, &dv), &sector_id)| {
+            let j = usize::from(sector_id.0);
             let mut rng: SimRng = seeds.stream(StreamDomain::Corporate, t.corp_id.0);
             // Fixed draw order per corporation: changing it re-rolls every
             // corporation, so append new draws at the end.
             let public_sentiment = sentiment.sample(&mut rng).clamp(-1.0, 1.0);
             let party_alignment = alignment.sample(&mut rng).clamp(-1.0, 1.0);
-            let party_alignment_published =
-                (party_alignment + perception.sample(&mut rng)).clamp(-1.0, 1.0);
             let operating_margin = margin.sample(&mut rng).clamp(-0.5, 0.6);
             let spin_propensity = spin.sample(&mut rng);
             let cash_quarters = rng.random_range(c.cash_quarters_min..c.cash_quarters_max);
             let next_earnings_day = TradingDay(rng.random_range(1..=c.earnings_spread_sessions));
 
-            let market_share = if total > 0.0 { dv / total } else { 1.0 / n };
-            let quarterly_revenue = sector.quarterly_demand * market_share;
+            let market_share = if sector_dv[j] > 0.0 {
+                dv / sector_dv[j]
+            } else {
+                1.0 / sector_members[j].max(1) as f64
+            };
+            let quarterly_revenue = sectors[j].quarterly_demand * market_share;
             let cash_reserve = quarterly_revenue * cash_quarters;
             Ok(CorpState {
                 corp_id: t.corp_id,
                 name: t.symbol.to_string(),
                 ticker_id: Some(t.ticker_id),
-                sector_id: sector.sector_id,
+                sector_id,
                 listing_status: ListingStatus::Public,
                 market_share,
-                market_share_reported: Disclosed {
-                    value: market_share,
-                    as_of: day0_close,
-                },
                 public_sentiment,
                 party_alignment,
-                party_alignment_published,
                 quarterly_revenue,
                 operating_margin,
                 cash_reserve,
@@ -329,7 +369,8 @@ fn init_corps(
                 }),
             })
         })
-        .collect()
+        .collect::<Result<Vec<_>, WorldError>>()?;
+    Ok((sectors, corps))
 }
 
 fn init_politics(

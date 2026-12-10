@@ -45,7 +45,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.11.3"
 subtle = "2.6.1"
-tera = "2.4.0"
+tera = { version = "2.4.0", features = ["preserve_order"] }
 thiserror = "2.0.21"
 toml = "1.2.3"
 tracing = "0.1.44"

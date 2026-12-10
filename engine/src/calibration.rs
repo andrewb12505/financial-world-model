@@ -115,6 +115,13 @@ pub struct MarketCalibration {
     pub intraday: IntradayProfile,
     /// Sessions in the calibration window.
     pub window_sessions: u32,
+    /// Per series (same index as [`Baseline::series`]): winsorized
+    /// one-session log returns as `(session index, return)`, ascending.
+    /// Input to sector clustering.
+    pub daily_returns: Vec<Vec<(u32, f64)>>,
+    /// Equal-weighted market factor per window session (`None` if no
+    /// calibrated ticker returned on that session).
+    pub market_factor: Vec<Option<f64>>,
 }
 
 /// A series' regular-session daily closes (ET date, close, bar end) and
@@ -309,10 +316,21 @@ pub fn calibrate(baseline: &Baseline, params: &CalibrationParams) -> MarketCalib
         t.base_daily_vol = med_vol;
     }
 
+    let daily_returns = returns
+        .iter()
+        .map(|rets| {
+            rets.iter()
+                .filter(|x| x.k == 1)
+                .map(|x| (x.end as u32, x.r))
+                .collect()
+        })
+        .collect();
     MarketCalibration {
         tickers: out,
         intraday: intraday_profile(baseline, params),
         window_sessions,
+        daily_returns,
+        market_factor: market,
     }
 }
 

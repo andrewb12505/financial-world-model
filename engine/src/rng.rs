@@ -77,6 +77,9 @@ pub enum StreamDomain {
     Events = 6,
     /// Media publication: template shuffle decks, bias draws.
     Media = 7,
+    /// Per-corporation sector draws for corporations whose price history is
+    /// too thin to cluster.
+    SectorAssignment = 8,
 }
 
 /// Derives every sub-stream of a world from its [`MasterSeed`].

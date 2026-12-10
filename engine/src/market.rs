@@ -1,18 +1,19 @@
 //! Schema §2 — Market & Pricing Layer (`TickerState`, `HourlyBar`).
 //!
-//! Hidden state. What the public may see of it is defined in
-//! [`crate::public`]; nothing here is published directly.
+//! Hidden state. The quote-board subset (symbol, prices, bars, tradability)
+//! is the one thing the engine publishes as structured data, through
+//! [`crate::public::market_snapshot`]; everything else here is internal.
 //!
-//! | schema field | here | visibility |
+//! | schema field | here | published |
 //! |---|---|---|
-//! | `ticker_id` | [`TickerState::ticker_id`] | internal |
-//! | `symbol` | [`TickerState::symbol`] | public |
-//! | `last_close / current_price` | split: [`TickerState::last_close`] (official 16:00 ET close) and [`TickerState::current_price`] (latest bar close) | public |
-//! | `open, high, low, close`, `volume` | [`HourlyBar`] | public once the bar has closed |
-//! | `base_daily_drift`, `base_daily_vol` | calibrated from the baseline | internal |
-//! | `effective_drift`, `effective_vol` | per-hour, see field docs | internal |
-//! | `market_beta` | true value internal; [`TickerState::market_beta_published`] is the public estimate | public (est.) |
-//! | `is_tradable` | [`TickerState::is_tradable`] | public |
+//! | `ticker_id` | [`TickerState::ticker_id`] | no (internal id) |
+//! | `symbol` | [`TickerState::symbol`] | yes |
+//! | `last_close / current_price` | split: [`TickerState::last_close`] (official 16:00 ET close) and [`TickerState::current_price`] (latest bar close) | yes |
+//! | `open, high, low, close`, `volume` | [`HourlyBar`] | yes, once the bar has closed |
+//! | `base_daily_drift`, `base_daily_vol` | calibrated from the baseline | no |
+//! | `effective_drift`, `effective_vol` | per-hour, see field docs | no |
+//! | `market_beta` | [`TickerState::market_beta`] | no: any β a website shows, the exchange computes from public prices |
+//! | `is_tradable` | [`TickerState::is_tradable`] | yes |
 //!
 //! Added where the schema needed it: `corp_id` (the ticker → corporation
 //! link), `base_daily_volume` (liquidity baseline for volume synthesis and
@@ -76,11 +77,8 @@ pub struct TickerState {
     /// intraday weight for the slot is applied. Initialized to
     /// `base_daily_vol / √7`. Internal.
     pub effective_vol: f64,
-    /// β_i: true sensitivity to the market factor. Internal.
+    /// β_i: sensitivity to the market factor. Internal.
     pub market_beta: f64,
-    /// The β estimate the exchange displays (computed from public price
-    /// history). Public (est.).
-    pub market_beta_published: f64,
     /// `true` for active listings; `false` once halted, delisted or bankrupt.
     /// Public.
     pub is_tradable: bool,
