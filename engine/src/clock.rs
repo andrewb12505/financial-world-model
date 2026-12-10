@@ -125,6 +125,37 @@ impl Date {
         first.add_days(offset + 7 * (i64::from(n) - 1))
     }
 
+    /// The last day of this date's month.
+    pub fn end_of_month(self) -> Self {
+        Self {
+            day: days_in_month(self.year, self.month),
+            ..self
+        }
+    }
+
+    /// The same day `n` months later (earlier when negative), clamped to the
+    /// end of a shorter month: Jan 31 + 1 month is Feb 28 (or 29).
+    pub fn add_months(self, n: i32) -> Self {
+        let m0 = self.year * 12 + i32::from(self.month) - 1 + n;
+        let year = m0.div_euclid(12);
+        let month = (m0.rem_euclid(12) + 1) as u8;
+        Self {
+            year,
+            month,
+            day: self.day.min(days_in_month(year, month)),
+        }
+    }
+
+    /// `December 10, 2026`.
+    pub fn long(self) -> String {
+        format!(
+            "{} {}, {}",
+            MONTH_NAMES[usize::from(self.month) - 1],
+            self.day,
+            self.year
+        )
+    }
+
     /// The last `weekday` of a month.
     fn last_weekday(year: i32, month: u8, weekday: Weekday) -> Self {
         let last = Self {
@@ -169,6 +200,37 @@ impl TryFrom<String> for Date {
     type Error = String;
     fn try_from(s: String) -> Result<Self, String> {
         s.parse()
+    }
+}
+
+/// English month names, January first.
+pub const MONTH_NAMES: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+impl Weekday {
+    /// `Monday` … `Sunday`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Weekday::Mon => "Monday",
+            Weekday::Tue => "Tuesday",
+            Weekday::Wed => "Wednesday",
+            Weekday::Thu => "Thursday",
+            Weekday::Fri => "Friday",
+            Weekday::Sat => "Saturday",
+            Weekday::Sun => "Sunday",
+        }
     }
 }
 

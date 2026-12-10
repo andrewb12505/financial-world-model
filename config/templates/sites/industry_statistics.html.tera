@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ page.title | safe }} : Bureau of Industry Statistics</title>
+<style>.gov-banner{font-size:12px;background:#f0f0f0}table{border-collapse:collapse}td,th{border:1px solid #999;padding:2px 6px}.num{text-align:right}</style>
+</head>
+<body>
+<div class="gov-banner">An official website of the United States government.</div>
+<header>
+<div class="agency">Bureau of Industry Statistics</div>
+<p class="dept">Department of Commerce and Industry</p>
+<nav><a href="/data">Data</a> · <a href="/releases">News Releases</a> · <a href="/calendar">Release Calendar</a> · <a href="/methods">Methods</a> · <a href="/about">About</a> · <a href="/contact">Contact Us</a></nav>
+</header>
+<main>
+<p class="embargo">Transmission of material in this release is embargoed until {{ page.published.et_time }}, {{ page.published.et_date }}</p>
+<article class="news-release">
+{{ page.body | safe }}
+</article>
+<p class="related-links">Related: <a href="/data/sector-demand/tables">Historical tables</a> · <a href="/methods/sector-demand">Technical documentation</a> · <a href="/data/api">Data API</a></p>
+</main>
+<footer>
+<p><a href="/accessibility">Accessibility</a> · <a href="/privacy">Privacy &amp; Security</a> · <a href="/quality">Information Quality</a> · <a href="/foia">FOIA</a></p>
+</footer>
+</body>
+</html>

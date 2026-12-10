@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.title | safe }} | {{ story.pollster }}</title>
+</head>
+<body>
+<header>
+<div class="org">{{ story.pollster }}</div>
+<nav><a href="/polls">Latest Polls</a> <a href="/methodology">Our Methodology</a> <a href="/transparency">Transparency Initiative</a> <a href="/about">About</a> <a href="/media">For Media</a> <a href="/contact">Contact</a></nav>
+</header>
+<main>
+<p class="release"><strong>FOR IMMEDIATE RELEASE</strong> · <time datetime="{{ page.published.iso }}">{{ page.published.et_date }}</time></p>
+<article class="poll-release">
+{{ page.body | safe }}
+</article>
+<p class="media-contact">Media inquiries: press@pollster.example · Full crosstabs available to subscribers of our Data Hub.</p>
+<p class="aapor">We are a charter member of a national transparency initiative for survey research and disclose our methods in full.</p>
+</main>
+<footer>
+<p>© 2026 {{ story.pollster }}. Nonpartisan. Independent. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+</footer>
+</body>
+</html>

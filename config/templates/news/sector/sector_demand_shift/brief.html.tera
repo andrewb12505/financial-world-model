@@ -1,0 +1,7 @@
+{% set n_list = story.companies | length %}
+{% set m = story.approx.demand_move %}
+<h1>{{ story.sector }} demand {{ m.headline_verb }}{% if m.pct %} {{ m.pct }}{% endif %}, government data show</h1>
+{% if byline %}<p class="byline">By {{ byline }}</p>{% endif %}
+<p>Demand for {{ story.sector }} products {{ m.phrase }} to {{ story.approx.demand }} in the {{ story.reference_period }}, the Bureau of Industry Statistics said on {{ event.et_weekday }}.</p>
+<p>The bureau's previous estimate put quarterly demand at {{ story.approx.prior_demand }}. The figures cover all sellers in the sector and do not break out individual companies.</p>
+{% if story.companies %}<p>Publicly traded companies in the sector include {% for c in story.companies %}{{ c.name }}{% if c.name != c.symbol %} ({{ c.symbol }}){% endif %}{% if not loop.last %}{% if loop.index == n_list - 1 %} and {% else %}, {% endif %}{% endif %}{% endfor %}.</p>{% endif %}

@@ -10,7 +10,8 @@
 //! 24-hour clock from the day-0 close. Writes to
 //! `runs/starter-events/seed-<seed>/`:
 //!
-//! - `NNN-<kind>.html`: each published page, exactly as the public sees it;
+//! - `NNN-<kind>-<site>.html`: each published page, exactly as the public
+//!   sees it (primary sources and every outlet's coverage);
 //! - `events.json`: the internal event log with each page's provenance.
 //!   This is ground truth for inspection; it is never published.
 //!
@@ -61,14 +62,31 @@ fn main() -> Result<()> {
     std::fs::create_dir_all(&out)?;
     let s = world.state();
     let mut log = vec![];
-    for (m, e) in s.media.iter().zip(&s.events) {
-        let file = format!("{:03}-{}.html", m.media_id.0, e.kind.stem());
-        std::fs::write(out.join(&file), &m.html)?;
-        log.push(serde_json::json!({ "file": file, "event": e, "media": {
-            "media_id": m.media_id, "channel": m.channel, "template_id": m.template_id,
-            "epistemic_label": m.epistemic_label, "bias_axis": m.bias_axis,
-            "subjects": m.subjects, "published_at": m.published_at,
-        }}));
+    // Clear pages from earlier runs: the page set changes with templates.
+    for entry in std::fs::read_dir(&out)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|x| x == "html") {
+            std::fs::remove_file(path)?;
+        }
+    }
+    for e in &s.events {
+        let pages: Vec<_> = s
+            .media
+            .iter()
+            .filter(|m| m.event_id == e.event_id)
+            .collect();
+        let mut files = vec![];
+        for m in &pages {
+            let file = format!("{:03}-{}-{}.html", m.media_id.0, e.kind.stem(), m.outlet);
+            std::fs::write(out.join(&file), &m.html)?;
+            files.push(serde_json::json!({
+                "file": file, "media_id": m.media_id, "channel": m.channel,
+                "outlet": m.outlet, "template_id": m.template_id,
+                "epistemic_label": m.epistemic_label, "bias_axis": m.bias_axis,
+                "subjects": m.subjects, "published_at": m.published_at,
+            }));
+        }
+        log.push(serde_json::json!({ "event": e, "media": files }));
     }
     std::fs::write(out.join("events.json"), serde_json::to_string_pretty(&log)?)?;
     println!(

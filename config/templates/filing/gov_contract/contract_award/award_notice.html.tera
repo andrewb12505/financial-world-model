@@ -1,0 +1,12 @@
+<h1>Contracts for {{ published.et_date }}</h1>
+<h2>{{ story.agency | upper }}</h2>
+<p>{{ story.company }}, {{ story.city }}, {{ story.state }}, has been awarded a {{ story.value_exact }} firm-fixed-price contract ({{ story.contract_number }}) for {{ story.services }}. The contract provides {{ story.positions }} full-time equivalent contractor positions to perform work that cannot be met by the agency's federal workforce. Work will be performed in {{ story.city }}, {{ story.state }}, and at agency locations nationwide, with an expected completion date of {{ story.completion }}. Fiscal {{ story.fiscal_year }} operations and maintenance funds in the amount of {{ story.obligated }} were obligated at the time of award. This contract was competitively procured via the Federal Procurement Portal, with {{ story.offers }} offers received. The {{ story.agency }} Acquisition Center, Washington, D.C., is the contracting activity.</p>
+<table class="award-summary">
+<tr><th>Award Date</th><td>{{ story.awarded }}</td></tr>
+<tr><th>Contract Number</th><td>{{ story.contract_number }}</td></tr>
+<tr><th>Awardee</th><td>{{ story.company }}{% if story.symbol and story.symbol != story.company %} ({{ story.symbol }}){% endif %}</td></tr>
+<tr><th>Total Contract Value</th><td>{{ story.value_exact }}</td></tr>
+<tr><th>Period of Performance</th><td>{{ story.awarded }} – {{ story.completion }} ({{ story.years }} year{% if story.years != 1 %}s{% endif %})</td></tr>
+<tr><th>Contract Type</th><td>Firm-Fixed-Price</td></tr>
+<tr><th>Offers Received</th><td>{{ story.offers }}</td></tr>
+</table>

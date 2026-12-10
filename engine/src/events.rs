@@ -21,6 +21,7 @@
 //! | `vol_multiplier (M)` | [`EventRecord::vol_multiplier`] | internal |
 //! | `decay_half_life_hours (h)` | [`EventRecord::decay_half_life_hours`] | internal |
 //! | `media_channel` | [`MediaChannel`] | public |
+//! | *(added)* outlet | [`MediaItem::outlet`] | internal (the page shows its site) |
 //! | `template_id` | [`TemplateId`] | internal |
 //! | `epistemic_label` | [`EpistemicLabel`] | internal |
 //! | `bias_axis` | [`MediaItem::bias_axis`] | internal |
@@ -64,7 +65,8 @@ impl EventScope {
 /// The catalogue of event types the engine can generate (see
 /// [`crate::newsroom`]). Each kind belongs to one [`EventScope`], its
 /// category, and its templates live under that category's directory:
-/// `<channel>/<scope>/<kind>.html` (e.g. `wire/corporate/earnings_report.html`).
+/// `<channel>/<scope>/<kind>/<name>.html` (e.g.
+/// `filing/corporate/earnings_report/form_10q.html`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum EventKind {
     /// A public corporation's scheduled quarterly results.
@@ -115,7 +117,7 @@ impl MediaChannel {
     /// Template directory for the channel.
     pub fn dir(self) -> &'static str {
         match self {
-            MediaChannel::WireJournalism => "wire",
+            MediaChannel::WireJournalism => "news",
             MediaChannel::CorporatePR => "pr",
             MediaChannel::SocialMedia => "social",
             MediaChannel::OfficialFiling => "filing",
@@ -174,7 +176,17 @@ impl EventRecord {
     }
 }
 
-/// Where a publication appears. Public.
+/// What kind of source a publication is. Public.
+///
+/// - [`OfficialFiling`](MediaChannel::OfficialFiling): a primary-source
+///   document from the issuer itself (a company's quarterly report, a
+///   public law, an agency's award notice, a pollster's release, a
+///   statistics bureau's data release). States figures exactly.
+/// - [`CorporatePR`](MediaChannel::CorporatePR): a company's own press
+///   release on its investor-relations site.
+/// - [`WireJournalism`](MediaChannel::WireJournalism): coverage by a news
+///   outlet, published after a reporting lag, generalizing figures.
+/// - [`SocialMedia`](MediaChannel::SocialMedia): posts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MediaChannel {
     WireJournalism,
@@ -218,6 +230,10 @@ pub struct MediaItem {
     pub bias_axis: f64,
     /// Corporations the piece is about. Internal (for the evaluator).
     pub subjects: Vec<CorpId>,
+    /// The site the page appears on: its template stem under `sites/`
+    /// (an outlet such as `market_courier`, or an official site such as
+    /// `securities_registry`). Internal; the page itself shows its site.
+    pub outlet: String,
     /// The rendered HTML page, headline and body included. Public.
     pub html: String,
     /// When the item becomes visible (includes reporting lag). Any hour.

@@ -1,7 +1,0 @@
-{% extends "layout/wire.html" %}
-{% block title %}Government contract awarded to {{ story.company }}{% endblock title %}
-{% block headline %}Government awards {{ story.value }} contract to {{ story.company }}{% endblock headline %}
-{% block body %}
-<p>The federal government has awarded a {{ story.years }}-year contract valued at {{ story.value }} to {{ story.company }}{% if story.symbol %} (Nasdaq: {{ story.symbol }}){% else %}, a privately held company{% endif %} in the {{ story.sector }} sector.</p>
-<p>The contract covers staffing for {{ story.positions }} positions that government agencies have not been able to fill with their own employees.</p>
-{% endblock body %}

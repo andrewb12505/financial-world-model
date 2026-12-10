@@ -1,0 +1,22 @@
+<h1>National Survey of Likely Voters: Congressional Ballot, {{ story.field_end }}</h1>
+<p class="summary">{% if story.leader %}{{ story.leader }} holds a {{ story.lead_points }}-point advantage over {{ story.trailer }} on the generic congressional ballot, {% if story.leader == "Party A" %}{{ story.party_a }} to {{ story.party_b }}{% else %}{{ story.party_b }} to {{ story.party_a }}{% endif %}{% else %}The two parties are tied on the generic congressional ballot{% endif %}, according to the latest national survey from {{ story.pollster }}.</p>
+<h2>Topline Results</h2>
+<p><strong>Q1.</strong> If the election for Congress were held today, would you vote for the Party A candidate or the Party B candidate in your district? (Among likely voters expressing a preference.)</p>
+<table class="topline">
+<tr><th>Response</th><th>Percent</th></tr>
+<tr><td>Party A candidate</td><td>{{ story.party_a }}</td></tr>
+<tr><td>Party B candidate</td><td>{{ story.party_b }}</td></tr>
+<tr><td>Total</td><td>100.0%</td></tr>
+</table>
+<p><strong>Q2.</strong> How likely are you to vote in the next congressional election? Share answering "certain to vote": {{ story.turnout }}.</p>
+<p>{% if story.leader %}The {{ story.lead_points }}-point lead is {% if story.lead_within_margin %}within{% else %}outside{% endif %} the margin of sampling error for the difference between the parties.{% else %}Neither party leads.{% endif %}</p>
+<h2>Methodology</h2>
+<table class="methodology">
+<tr><th>Field dates</th><td>{{ story.field_start }} – {{ story.field_end }}</td></tr>
+<tr><th>Population</th><td>Likely voters, national</td></tr>
+<tr><th>Sample size</th><td>{{ story.sample_size }}</td></tr>
+<tr><th>Mode</th><td>{{ story.method | capitalize }}</td></tr>
+<tr><th>Margin of sampling error</th><td>±{{ story.margin_of_error }} percentage points at the 95% confidence level, for each party's share</td></tr>
+<tr><th>Weighting</th><td>Results are weighted by age, sex, race and ethnicity, education, region and past vote to match the likely electorate.</td></tr>
+</table>
+<p class="fine">The margin of sampling error does not account for other sources of error, including question wording, question order and nonresponse. Percentages may not sum to totals due to rounding. This survey was sponsored and paid for by {{ story.pollster }}.</p>

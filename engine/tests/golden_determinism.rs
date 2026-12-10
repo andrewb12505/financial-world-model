@@ -237,7 +237,7 @@ fn golden_fingerprint() {
     assert_eq!(w.fingerprint_hex().unwrap(), GOLDEN_SEED_42);
 }
 
-const GOLDEN_SEED_42: &str = "6c00ac1132cce7f9f4d0a9194fe23c40ba4ecc52b45a53182245591397863de4";
+const GOLDEN_SEED_42: &str = "b79d725a02489f77c5ad7e834f53fa5fe758ab5b971022cf6fbf1a83d69cec25";
 
 /// One of each starter event, on the hour, from day-0 close.
 fn with_starter_events(seed: u64, dir: &std::path::Path) -> World {
@@ -271,9 +271,10 @@ fn starter_events_are_deterministic() {
         .zip(&c.state().media)
         .filter(|(x, y)| x.html != y.html)
         .count();
+    let n = a.state().media.len().min(c.state().media.len());
     assert!(
-        differ >= 3,
-        "only {differ} of 5 stories differ across seeds"
+        differ * 2 >= n,
+        "only {differ} of {n} pages differ across seeds"
     );
 }
 
@@ -287,4 +288,4 @@ fn golden_events_fingerprint() {
 }
 
 const GOLDEN_EVENTS_SEED_42: &str =
-    "ac5bd2c96d991e7ced2b308aeb648c083bb9fd76c44f40243820fa645655665b";
+    "f12b403d242f4585427abd6889371a5499a660cab3e4f5727ecfe33bfcfe8f79";

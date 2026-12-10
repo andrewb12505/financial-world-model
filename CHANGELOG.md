@@ -24,5 +24,7 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 - engine: deterministic seeded RNG, baseline Parquet ingest, schema §2–§5
   world state, co-movement sectors, hidden private corporations, two-channel
   public boundary (market data + rendered documents), `config/world.toml`.
-- engine: five starter events with honest wire-story templates
-  (`config/templates/`).
+- engine: five starter events, each published as primary-source documents
+  (10-Q, press release, public law, award notice, poll topline, data
+  release) and covered by multiple fictional news outlets with generalized
+  figures and realistic page clutter (`config/templates/`).

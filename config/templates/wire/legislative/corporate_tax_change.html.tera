@@ -1,7 +1,0 @@
-{% extends "layout/wire.html" %}
-{% block title %}Corporate tax rate set at {{ story.new_rate }}{% endblock title %}
-{% block headline %}Congress {% if story.direction == "up" %}raises{% else %}lowers{% endif %} corporate tax rate to {{ story.new_rate }}{% endblock headline %}
-{% block body %}
-<p>Congress voted {{ story.votes_for }} to {{ story.votes_against }} to {% if story.direction == "up" %}raise{% else %}lower{% endif %} the corporate income tax rate from {{ story.old_rate }} to {{ story.new_rate }}, a change of {{ story.change_points }} percentage points.</p>
-<p>The bill passed with the votes of the {{ story.majority }} majority. The new rate takes effect immediately.</p>
-{% endblock body %}

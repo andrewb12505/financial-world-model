@@ -1,7 +1,0 @@
-{% extends "layout/wire.html" %}
-{% block title %}{{ story.sector }} demand report{% endblock title %}
-{% block headline %}{{ story.sector }} demand {% if story.change.direction == "up" %}rises {{ story.change.percent }}{% elif story.change.direction == "down" %}falls {{ story.change.percent }}{% else %}unchanged{% endif %}{% endblock headline %}
-{% block body %}
-<p>Quarterly demand for products in the {{ story.sector }} sector {% if story.change.direction == "up" %}rose {{ story.change.percent }} to an estimated {{ story.demand }}{% if story.prior_demand != story.demand %}, from {{ story.prior_demand }}{% endif %}{% elif story.change.direction == "down" %}fell {{ story.change.percent }} to an estimated {{ story.demand }}{% if story.prior_demand != story.demand %}, from {{ story.prior_demand }}{% endif %}{% else %}was unchanged at an estimated {{ story.demand }}{% endif %}, according to industry figures.</p>
-{% if story.companies %}<p>Listed companies in the sector include {% for c in story.companies %}{{ c.name }}{% if c.name != c.symbol %} ({{ c.symbol }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-{% endblock body %}

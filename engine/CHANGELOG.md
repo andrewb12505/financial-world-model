@@ -10,19 +10,43 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
-- Starter events and wire journalism (`newsroom`, `events::EventKind`):
-  earnings report, corporate tax change, government contract award, poll
-  release and sector demand shift. Each is drawn from hidden state on its
-  own `(Events, event_id)` stream, rendered to an honest, unbiased wire
-  story (`TruthUnbiased`, no bias), and applied to state only after
-  rendering succeeds. Stories run on the 24-hour clock and become public
-  at `published_at`.
-- Template corpus in `config/templates/` (`templates_dir` in `world.toml`),
-  organised `<channel>/<category>/<kind>.html.tera` with a shared
-  `layout/wire.html` layout. The engine loads and checks it at startup.
-- `net_income` on filings (after-tax operating income; losses untaxed).
+- Starter events (`newsroom`, `events::EventKind`): earnings report,
+  corporate tax change, government contract award, poll release and sector
+  demand shift. Each is drawn from hidden state on its own
+  `(Events, event_id)` stream, fully rendered, and only then applied to
+  state, so a template error leaves the world untouched. Events run on the
+  24-hour clock; each page becomes public at its `published_at`.
+- Primary-source documents for every event, through the channel a real
+  issuer uses and with exact figures: a Form 10-Q (cover page, condensed
+  statements that foot, notes, MD&A with going-concern language when cash
+  runs short, risk factors, controls, exhibits, signatures) and an
+  investor-relations press release for earnings; enrolled public-law text
+  with roll call for tax changes; an agency award announcement for
+  contracts; a pollster's topline and methodology for polls; a statistics
+  bureau data release for sector demand.
+- Multi-outlet journalism: four fictional outlets with their own reporting
+  lags cover each event (1–4 articles). Articles generalize figures the way
+  reporters do (`newsroom::approx`: two significant figures with honest
+  hedges, change verbs from fixed size bands) and sit in realistic page
+  clutter: navigation, consent and paywall prompts, newsletter modals, ads
+  (`fragments/ads/`), comment counts and "related"/"most read" rails that
+  link only to the same outlet's earlier, already-published articles.
+  Several article variants per kind; an outlet avoids repeating a variant
+  on the same day.
+- Template corpus in `config/templates/` (`templates_dir` in `world.toml`):
+  bodies at `<channel>/<category>/<kind>/<name>.html.tera` (`filing/`,
+  `pr/`, `news/`), site chrome at `sites/<slug>.html.tera`, fragments under
+  `fragments/`. Bodies render first and are wrapped by their site; the
+  engine loads and checks the corpus at startup.
+- Filings carry `period_end` (fiscal quarter end, always before the report
+  date), `operating_income`, `income_tax` and `net_income` (losses
+  untaxed). Statement line items (cost of revenue, R&D, SG&A) split costs
+  by a per-company profile drawn from the new `Disclosure` RNG domain,
+  stable across quarters without being stored.
+- `MediaItem::outlet` (internal): the site a page appears on.
+- `Date::end_of_month`, `Date::add_months`, `Date::long`, `Weekday::name`.
 - `starter_events` example: renders events against the real world into
-  `runs/starter-events/` for reading.
+  `runs/starter-events/` for reading, one file per page.
 
 - Deterministic RNG (`rng`): master seed → SHA-256-derived ChaCha8 key →
   addressed `(domain, entity)` sub-streams. Same seed always reproduces the

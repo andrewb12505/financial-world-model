@@ -403,6 +403,7 @@ fn init_corps(
         })
         .collect();
     let period = last_completed_quarter(day0);
+    let calendar = TradingCalendar::new(day0);
 
     let corps = drafts
         .into_iter()
@@ -444,16 +445,26 @@ fn init_corps(
                 cash_reserve,
                 spin_propensity,
                 next_earnings_day: is_public.then_some(TradingDay(earnings_draw)),
-                last_filing: is_public.then_some(Filing {
-                    period,
-                    filed_at: day0_close,
-                    quarterly_revenue,
-                    net_income: crate::corp::net_income(
+                last_filing: is_public.then(|| {
+                    let income = crate::corp::income(
                         quarterly_revenue,
                         operating_margin,
                         cfg.government.corp_tax_rate,
-                    ),
-                    cash_reserve,
+                    );
+                    // The quarter before the one the first report covers,
+                    // so consecutive reports are three months apart.
+                    let first_report = calendar.date_of(TradingDay(earnings_draw));
+                    let covered = crate::corp::period_end_before(first_report);
+                    Filing {
+                        period,
+                        period_end: covered.add_months(-3).end_of_month(),
+                        filed_at: day0_close,
+                        quarterly_revenue,
+                        operating_income: income.operating_income,
+                        income_tax: income.income_tax,
+                        net_income: income.net_income,
+                        cash_reserve,
+                    }
                 }),
             }
         })
