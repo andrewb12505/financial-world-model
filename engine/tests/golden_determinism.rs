@@ -144,6 +144,91 @@ fn sectors_are_assigned_and_named_from_the_seed() {
     assert!(other, "sector names never vary with the seed");
 }
 
+/// Private corporations: hidden, unlisted, non-reporting, competing for the
+/// same sector demand, and sized within the public market's observed range.
+#[test]
+fn private_corporations_are_grounded_and_hidden() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = standard_baseline(dir.path());
+    let w = World::initialize(b.clone(), &config_with_private(9, dir.path(), 40)).unwrap();
+    let s = w.state();
+    let n_public = b.series().len();
+    assert_eq!(s.corps.len(), n_public + 40);
+
+    let mut names = std::collections::BTreeSet::new();
+    for (i, c) in s.corps.iter().enumerate() {
+        assert_eq!(c.corp_id.0 as usize, i);
+        assert!(names.insert(c.name.clone()), "duplicate name {}", c.name);
+        if i < n_public {
+            assert_eq!(c.listing_status, ListingStatus::Public);
+            assert!(c.next_earnings_day.is_some() && c.last_filing.is_some());
+            continue;
+        }
+        assert_eq!(c.listing_status, ListingStatus::Private);
+        assert!(c.ticker_id.is_none() && c.last_filing.is_none() && c.next_earnings_day.is_none());
+        assert!((-1.0..=1.0).contains(&c.public_sentiment));
+        // Bounded by the public market of its sector.
+        let peers: Vec<f64> = s.corps[..n_public]
+            .iter()
+            .filter(|p| p.sector_id == c.sector_id && p.net_worth > 0.0)
+            .map(|p| p.net_worth)
+            .collect();
+        let lo = peers.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = peers.iter().copied().fold(0.0, f64::max);
+        assert!(
+            c.net_worth >= lo && c.net_worth <= hi,
+            "{} {} not in [{lo}, {hi}]",
+            c.name,
+            c.net_worth
+        );
+        assert!(c.market_share > 0.0 && c.quarterly_revenue > 0.0);
+    }
+
+    // Public and private compete for one demand pool per sector.
+    for sector in &s.sectors {
+        let members: Vec<_> = s
+            .corps
+            .iter()
+            .filter(|c| c.sector_id == sector.sector_id)
+            .collect();
+        let shares: f64 = members.iter().map(|c| c.market_share).sum();
+        assert!((shares - 1.0).abs() < 1e-12, "{}", sector.name);
+        let revenue: f64 = members.iter().map(|c| c.quarterly_revenue).sum();
+        assert!((revenue - sector.quarterly_demand).abs() <= 1e-6 * sector.quarterly_demand);
+    }
+
+    // Private firms take share that public firms would otherwise hold.
+    let without = World::initialize(b, &config(9, dir.path())).unwrap();
+    let public_revenue = |w: &World| -> f64 {
+        w.state()
+            .corps
+            .iter()
+            .filter(|c| c.ticker_id.is_some())
+            .map(|c| c.quarterly_revenue)
+            .sum()
+    };
+    assert!(public_revenue(&w) < public_revenue(&without));
+}
+
+/// A private firm's traits come from its own sub-stream: adding more private
+/// firms does not change the earlier ones.
+#[test]
+fn private_corporations_draw_independently() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = standard_baseline(dir.path());
+    let few = World::initialize(b.clone(), &config_with_private(4, dir.path(), 5)).unwrap();
+    let many = World::initialize(b, &config_with_private(4, dir.path(), 30)).unwrap();
+    let n = few.state().market.tickers.len();
+    for i in n..n + 5 {
+        let (x, y) = (&few.state().corps[i], &many.state().corps[i]);
+        assert_eq!(x.sector_id, y.sector_id);
+        assert_eq!(x.net_worth.to_bits(), y.net_worth.to_bits());
+        assert_eq!(x.public_sentiment.to_bits(), y.public_sentiment.to_bits());
+        assert_eq!(x.party_alignment.to_bits(), y.party_alignment.to_bits());
+        assert_eq!(x.name, y.name);
+    }
+}
+
 #[test]
 fn golden_fingerprint() {
     let dir = tempfile::tempdir().unwrap();
@@ -152,4 +237,4 @@ fn golden_fingerprint() {
     assert_eq!(w.fingerprint_hex().unwrap(), GOLDEN_SEED_42);
 }
 
-const GOLDEN_SEED_42: &str = "6e9fbbbf316538cacc38165803114f182ad76e04e48c36e9472df950d73a06a0";
+const GOLDEN_SEED_42: &str = "b694ec9b6c1dbaa74f8b7043341cacb982cbc436725524fd7a4a1c02137f3887";

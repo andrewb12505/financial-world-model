@@ -10,6 +10,7 @@
 //! config precisely so they can be tuned without code changes.
 
 use crate::calibration::CalibrationParams;
+use crate::private::PrivateParams;
 use crate::rng::MasterSeed;
 use crate::sectors::SectorParams;
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,8 @@ pub struct WorldConfig {
     #[serde(default)]
     pub sectors: SectorParams,
     #[serde(default)]
+    pub private: PrivateParams,
+    #[serde(default)]
     pub corporate: CorporateInit,
     #[serde(default)]
     pub politics: PoliticsInit,
@@ -60,6 +63,11 @@ pub struct CorporateInit {
     /// by their members' combined dollar volume, then within a sector by
     /// market share.
     pub total_quarterly_demand: f64,
+    /// Fraction of a listed company's value traded per session. A public
+    /// corporation's implied net worth is its average dollar volume divided
+    /// by this (≈ market cap), putting public and private firms on one
+    /// scale.
+    pub public_daily_turnover: f64,
     /// Operating margin ~ Normal(mean, sd), clamped to [-0.5, 0.6].
     pub operating_margin_mean: f64,
     pub operating_margin_sd: f64,
@@ -81,6 +89,7 @@ impl Default for CorporateInit {
     fn default() -> Self {
         Self {
             total_quarterly_demand: 6.0e12,
+            public_daily_turnover: 0.008,
             operating_margin_mean: 0.10,
             operating_margin_sd: 0.08,
             cash_quarters_min: 0.5,
@@ -175,6 +184,12 @@ impl WorldConfig {
         let nonneg = |v: f64| v.is_finite() && v >= 0.0;
         self.calibration.validate().map_err(ConfigError::Invalid)?;
         self.sectors.validate().map_err(ConfigError::Invalid)?;
+        self.private.validate().map_err(ConfigError::Invalid)?;
+        if !(self.corporate.public_daily_turnover > 0.0
+            && self.corporate.public_daily_turnover <= 1.0)
+        {
+            return bad("corporate.public_daily_turnover must be in (0, 1]");
+        }
         let c = &self.corporate;
         if !(nonneg(c.total_quarterly_demand) && c.total_quarterly_demand > 0.0) {
             return bad("corporate.total_quarterly_demand must be > 0");

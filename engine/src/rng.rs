@@ -80,6 +80,12 @@ pub enum StreamDomain {
     /// Per-corporation sector draws for corporations whose price history is
     /// too thin to cluster.
     SectorAssignment = 8,
+    /// Per-private-corporation draws, addressed by private index (not
+    /// `corp_id`), so they do not shift when the baseline changes size.
+    PrivateCorporate = 9,
+    /// Private-corporation name draws (kept apart from traits so redrawing a
+    /// colliding name never shifts them).
+    PrivateName = 10,
 }
 
 /// Derives every sub-stream of a world from its [`MasterSeed`].

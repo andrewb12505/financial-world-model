@@ -168,6 +168,13 @@ pub fn standard_baseline(dir: &Path) -> Arc<Baseline> {
     Arc::new(Baseline::load_dir(dir).unwrap())
 }
 
+/// [`config`] plus `n` private corporations.
+pub fn config_with_private(seed: u64, dir: &Path, n: u32) -> WorldConfig {
+    let mut cfg = config(seed, dir);
+    cfg.private.count = n;
+    cfg
+}
+
 pub fn config(seed: u64, dir: &Path) -> WorldConfig {
     WorldConfig {
         seed: MasterSeed(seed),
@@ -178,6 +185,7 @@ pub fn config(seed: u64, dir: &Path) -> WorldConfig {
             count: 2,
             ..Default::default()
         },
+        private: Default::default(),
         corporate: Default::default(),
         politics: Default::default(),
         government: Default::default(),

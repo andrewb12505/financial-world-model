@@ -64,12 +64,34 @@ fn real_baseline_initializes_deterministically() {
     let c = World::initialize(b.clone(), &cfg).unwrap();
     assert_eq!(a.fingerprint().unwrap(), c.fingerprint().unwrap());
     let s = a.state();
-    assert_eq!(s.corps.len(), 4_675);
+    assert_eq!(
+        s.corps.len(),
+        4_675 + 500,
+        "baseline + config private.count"
+    );
+    let (public, private) = s.corps.split_at(4_675);
     assert!(
-        s.corps
+        public
             .iter()
             .all(|c| c.listing_status == ListingStatus::Public)
     );
+    assert!(
+        private
+            .iter()
+            .all(|c| c.listing_status == ListingStatus::Private
+                && c.ticker_id.is_none()
+                && c.last_filing.is_none())
+    );
+    // Every private firm sits inside its sector's public net-worth range.
+    for c in private {
+        let (lo, hi) = public
+            .iter()
+            .filter(|p| p.sector_id == c.sector_id && p.net_worth > 0.0)
+            .fold((f64::INFINITY, 0.0f64), |(lo, hi), p| {
+                (lo.min(p.net_worth), hi.max(p.net_worth))
+            });
+        assert!(c.net_worth >= lo && c.net_worth <= hi, "{}", c.name);
+    }
     assert!(
         s.market
             .tickers

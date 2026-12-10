@@ -34,6 +34,14 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 - Sector assignment (`sectors`): baseline corporations grouped by
   co-movement (market-residual returns, seeded spherical k-means); names
   drawn from a seeded pool; thin histories get a seeded random sector.
+- Private corporations (`private`, `[private]` in `world.toml`, 500 in the
+  dev config): hidden, unlisted, never reporting. Sized from a random
+  same-sector public peer and clamped to that sector's public net-worth
+  range; they compete with public firms for sector demand by `net_worth`.
+  Public sentiment and other latent traits apply to them too.
+- `net_worth` on every corporation (public: implied from dollar volume and
+  `public_daily_turnover`); market share is net worth within the sector.
+- Quotes carry the listed company's sector next to its ticker.
 - `World::initialize`: every baseline ticker enters round 1 as a listed,
   tradable corporation at its final real close; state fingerprint for
   determinism tests.

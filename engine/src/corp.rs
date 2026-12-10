@@ -13,6 +13,7 @@
 //! | `sector_id` | [`CorpState::sector_id`] | company profile and news pages |
 //! | `listing_status` | [`ListingStatus`] | tradability on the quote board; filings and news |
 //! | `market_share` | [`CorpState::market_share`] | only as written about in documents |
+//! | *(added)* `net_worth` | [`CorpState::net_worth`] | never; drives market share |
 //! | `public_sentiment` | [`CorpState::public_sentiment`] | never; inferred from coverage |
 //! | `party_alignment` | [`CorpState::party_alignment`] | never; companies don't announce it |
 //! | `quarterly_revenue` | [`CorpState::quarterly_revenue`] | earnings report documents ([`Filing`]) |
@@ -21,7 +22,13 @@
 //! | `spin_propensity` | [`CorpState::spin_propensity`] | never; inferred from track record |
 //! | `next_earnings_tick` | [`CorpState::next_earnings_day`] | scheduling announcements |
 //!
-//! Added: `name` (private firms have no symbol; documents need a name),
+//! Private corporations ([`crate::private`]) live in the same table with
+//! `listing_status: Private`, no ticker, no filings and no earnings date.
+//! Their share of sector demand is demand no public number accounts for.
+//!
+//! Added: `net_worth` (the common size measure that sets market share for
+//! public and private firms alike), `name` (private firms have no symbol;
+//! documents need a name),
 //! `ticker_id` (corp → listing link), `last_filing`, and [`SectorState`]
 //! (the demand pool `market_share` is a fraction of). Baseline corporations
 //! have no reported name; their name is their symbol.
@@ -84,6 +91,10 @@ pub struct CorpState {
     /// Sector classification (see [`crate::sectors`]).
     pub sector_id: SectorId,
     pub listing_status: ListingStatus,
+    /// Firm value (USD). Public firms: implied from traded dollar volume.
+    /// Private firms: drawn within their sector's public range. Market share
+    /// is proportional to it within the sector.
+    pub net_worth: f64,
     /// m_{i,t}: fraction of sector demand captured, `[0, 1]`, shared across
     /// public and private rivals.
     pub market_share: f64,
@@ -102,9 +113,11 @@ pub struct CorpState {
     /// Tendency to emit overly optimistic PR; raises future scandal odds.
     /// Internal.
     pub spin_propensity: f64,
-    /// Scheduled session of the next quarterly report.
-    pub next_earnings_day: TradingDay,
-    /// Most recent quarterly filing, if any.
+    /// Scheduled session of the next quarterly report (`None` for private
+    /// firms, which never report).
+    pub next_earnings_day: Option<TradingDay>,
+    /// Most recent quarterly filing, if any (always `None` for private
+    /// firms).
     pub last_filing: Option<Filing>,
 }
 

@@ -266,6 +266,23 @@ fn last_completed_quarter(date: Date) -> FiscalQuarter {
     }
 }
 
+/// Implied value of a public listing: average dollar volume ÷ daily
+/// turnover (≈ market cap). Zero if it did not trade in the window.
+fn implied_net_worth(t: &TickerState, turnover: f64) -> f64 {
+    let v = t.base_daily_volume * t.last_close / turnover;
+    if v.is_finite() && v > 0.0 { v } else { 0.0 }
+}
+
+/// Size and sector of one corporation before fundamentals are derived.
+struct Draft {
+    corp_id: CorpId,
+    name: String,
+    ticker_id: Option<TickerId>,
+    sector_id: SectorId,
+    net_worth: f64,
+    rng: SimRng,
+}
+
 fn init_corps(
     seeds: &SeedTree,
     cfg: &WorldConfig,
@@ -275,6 +292,7 @@ fn init_corps(
     day0_close: SimTime,
 ) -> Result<(Vec<SectorState>, Vec<CorpState>), WorldError> {
     let c = &cfg.corporate;
+    let p = &cfg.private;
     let sentiment = normal(0.0, c.sentiment_sd, "corporate.sentiment_sd")?;
     let alignment = normal(0.0, c.alignment_sd, "corporate.alignment_sd")?;
     let margin = normal(
@@ -286,27 +304,83 @@ fn init_corps(
         what: "corporate.spin",
         detail: e.to_string(),
     })?;
+    let size_noise = normal(0.0, p.size_noise_sd, "private.size_noise_sd")?;
+    let k = assignment.names.len();
 
-    // Size signal: average dollar volume, the only one the baseline carries.
-    let dollar_volume: Vec<f64> = market
+    // Public firms: sector from clustering, size implied by traded value.
+    let mut drafts: Vec<Draft> = market
         .tickers
         .iter()
-        .map(|t| {
-            let v = t.base_daily_volume * t.last_close;
-            if v.is_finite() && v > 0.0 { v } else { 0.0 }
+        .zip(&assignment.sector_of)
+        .map(|(t, &sector_id)| Draft {
+            corp_id: t.corp_id,
+            name: t.symbol.to_string(),
+            ticker_id: Some(t.ticker_id),
+            sector_id,
+            net_worth: implied_net_worth(t, c.public_daily_turnover),
+            rng: seeds.stream(StreamDomain::Corporate, t.corp_id.0),
         })
         .collect();
-    let k = assignment.names.len();
-    let mut sector_dv = vec![0.0f64; k];
-    let mut sector_members = vec![0usize; k];
-    for (sector, dv) in assignment.sector_of.iter().zip(&dollar_volume) {
-        sector_dv[usize::from(sector.0)] += dv;
-        sector_members[usize::from(sector.0)] += 1;
-    }
-    let total_dv: f64 = sector_dv.iter().sum();
 
-    // Demand splits across sectors by combined dollar volume (evenly if no
-    // ticker traded); market share is within the sector.
+    // The public market is the ground truth for feasible private firms:
+    // per sector, the public members' net worths and their range.
+    let mut peers: Vec<Vec<f64>> = vec![vec![]; k];
+    for d in &drafts {
+        if d.net_worth > 0.0 {
+            peers[usize::from(d.sector_id.0)].push(d.net_worth);
+        }
+    }
+    let all_peers: Vec<f64> = peers.iter().flatten().copied().collect();
+    let sector_weights: Vec<f64> = peers.iter().map(|v| v.len() as f64).collect();
+
+    // Private firms: sector in proportion to public membership, size from a
+    // random same-sector public peer, clamped to the sector's public range.
+    let mut used_names: std::collections::BTreeSet<String> =
+        drafts.iter().map(|d| d.name.clone()).collect();
+    let first_private = drafts.len() as u32;
+    for idx in 0..p.count {
+        let mut rng = seeds.stream(StreamDomain::PrivateCorporate, idx);
+        let j = crate::private::weighted_index(&mut rng, &sector_weights);
+        let pool = if peers[j].is_empty() {
+            &all_peers
+        } else {
+            &peers[j]
+        };
+        let net_worth = if pool.is_empty() {
+            0.0
+        } else {
+            let peer = pool[rng.random_range(0..pool.len())];
+            let (lo, hi) = pool.iter().fold((f64::INFINITY, 0.0f64), |(lo, hi), &v| {
+                (lo.min(v), hi.max(v))
+            });
+            (peer * p.size_scale * size_noise.sample(&mut rng).exp()).clamp(lo, hi)
+        };
+        // Names come from their own stream, so a collision redraw never
+        // shifts a firm's traits.
+        let mut name_rng = seeds.stream(StreamDomain::PrivateName, idx);
+        let mut name = crate::private::generate_name(&mut name_rng);
+        while !used_names.insert(name.clone()) {
+            name = crate::private::generate_name(&mut name_rng);
+        }
+        drafts.push(Draft {
+            corp_id: CorpId(first_private + idx),
+            name,
+            ticker_id: None,
+            sector_id: SectorId(j as u16),
+            net_worth,
+            rng,
+        });
+    }
+
+    // Demand splits across sectors by combined (public + private) net worth,
+    // evenly if nothing has value; share is net worth within the sector.
+    let mut sector_nw = vec![0.0f64; k];
+    let mut sector_members = vec![0usize; k];
+    for d in &drafts {
+        sector_nw[usize::from(d.sector_id.0)] += d.net_worth;
+        sector_members[usize::from(d.sector_id.0)] += 1;
+    }
+    let total_nw: f64 = sector_nw.iter().sum();
     let sectors: Vec<SectorState> = assignment
         .names
         .iter()
@@ -314,8 +388,8 @@ fn init_corps(
         .map(|(j, name)| SectorState {
             sector_id: SectorId(j as u16),
             name: name.clone(),
-            quarterly_demand: if total_dv > 0.0 {
-                c.total_quarterly_demand * sector_dv[j] / total_dv
+            quarterly_demand: if total_nw > 0.0 {
+                c.total_quarterly_demand * sector_nw[j] / total_nw
             } else {
                 c.total_quarterly_demand / k as f64
             },
@@ -323,36 +397,38 @@ fn init_corps(
         .collect();
     let period = last_completed_quarter(day0);
 
-    let corps = market
-        .tickers
-        .iter()
-        .zip(&dollar_volume)
-        .zip(&assignment.sector_of)
-        .map(|((t, &dv), &sector_id)| {
-            let j = usize::from(sector_id.0);
-            let mut rng: SimRng = seeds.stream(StreamDomain::Corporate, t.corp_id.0);
-            // Fixed draw order per corporation: changing it re-rolls every
-            // corporation, so append new draws at the end.
-            let public_sentiment = sentiment.sample(&mut rng).clamp(-1.0, 1.0);
-            let party_alignment = alignment.sample(&mut rng).clamp(-1.0, 1.0);
-            let operating_margin = margin.sample(&mut rng).clamp(-0.5, 0.6);
-            let spin_propensity = spin.sample(&mut rng);
+    let corps = drafts
+        .into_iter()
+        .map(|mut d| {
+            let j = usize::from(d.sector_id.0);
+            let rng = &mut d.rng;
+            // Fixed draw order per corporation: append new draws at the end.
+            let public_sentiment = sentiment.sample(rng).clamp(-1.0, 1.0);
+            let party_alignment = alignment.sample(rng).clamp(-1.0, 1.0);
+            let operating_margin = margin.sample(rng).clamp(-0.5, 0.6);
+            let spin_propensity = spin.sample(rng);
             let cash_quarters = rng.random_range(c.cash_quarters_min..c.cash_quarters_max);
-            let next_earnings_day = TradingDay(rng.random_range(1..=c.earnings_spread_sessions));
+            let earnings_draw = rng.random_range(1..=c.earnings_spread_sessions);
 
-            let market_share = if sector_dv[j] > 0.0 {
-                dv / sector_dv[j]
+            let is_public = d.ticker_id.is_some();
+            let market_share = if sector_nw[j] > 0.0 {
+                d.net_worth / sector_nw[j]
             } else {
                 1.0 / sector_members[j].max(1) as f64
             };
             let quarterly_revenue = sectors[j].quarterly_demand * market_share;
             let cash_reserve = quarterly_revenue * cash_quarters;
-            Ok(CorpState {
-                corp_id: t.corp_id,
-                name: t.symbol.to_string(),
-                ticker_id: Some(t.ticker_id),
-                sector_id,
-                listing_status: ListingStatus::Public,
+            CorpState {
+                corp_id: d.corp_id,
+                name: d.name,
+                ticker_id: d.ticker_id,
+                sector_id: d.sector_id,
+                listing_status: if is_public {
+                    ListingStatus::Public
+                } else {
+                    ListingStatus::Private
+                },
+                net_worth: d.net_worth,
                 market_share,
                 public_sentiment,
                 party_alignment,
@@ -360,16 +436,16 @@ fn init_corps(
                 operating_margin,
                 cash_reserve,
                 spin_propensity,
-                next_earnings_day,
-                last_filing: Some(Filing {
+                next_earnings_day: is_public.then_some(TradingDay(earnings_draw)),
+                last_filing: is_public.then_some(Filing {
                     period,
                     filed_at: day0_close,
                     quarterly_revenue,
                     cash_reserve,
                 }),
-            })
+            }
         })
-        .collect::<Result<Vec<_>, WorldError>>()?;
+        .collect();
     Ok((sectors, corps))
 }
 

@@ -13,7 +13,7 @@
 //! |---|---|---|
 //! | baseline | [`baseline`] | real Nasdaq hourly history (`config/v1`), parsed once, immutable |
 //! | §2 market & pricing | [`market`] (+ [`calibration`]) | `TickerState`, `HourlyBar`, intraday profile |
-//! | §3 corporate | [`corp`] (+ [`sectors`]) | `CorpState`, filings, sectors grouped by co-movement |
+//! | §3 corporate | [`corp`] (+ [`sectors`], [`private`]) | `CorpState`, filings, sectors grouped by co-movement |
 //! | §4 politics & government | [`politics`] | `PoliticsState`, `GovState`, contracts |
 //! | §5 events & media | [`events`] | `EventRecord`, `MediaItem` |
 //! | public projection | [`public`] | market data + published documents only |
@@ -42,6 +42,7 @@ pub mod events;
 pub mod ids;
 pub mod market;
 pub mod politics;
+pub mod private;
 pub mod public;
 pub mod render;
 pub mod rng;

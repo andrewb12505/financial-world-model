@@ -19,6 +19,7 @@ const MARKET_KEYS: &[&str] = &[
     "as_of",
     "quotes",
     "symbol",
+    "sector",
     "current_price",
     "last_close",
     "last_close_at",
@@ -53,7 +54,7 @@ fn key_set(json: &str) -> BTreeSet<String> {
 }
 
 fn world(dir: &std::path::Path) -> World {
-    World::initialize(standard_baseline(dir), &config(11, dir)).unwrap()
+    World::initialize(standard_baseline(dir), &config_with_private(11, dir, 25)).unwrap()
 }
 
 fn media(id: u64, at: SimTime) -> MediaItem {
@@ -80,14 +81,20 @@ fn market_channel_carries_only_quote_board_fields() {
         .filter(|k| !MARKET_KEYS.contains(&k.as_str()))
         .collect();
     assert!(extra.is_empty(), "non-market fields published: {extra:?}");
-    // Sector names and corporate figures exist in hidden state but must not
-    // appear in market data.
-    for sector in &w.state().sectors {
-        assert!(
-            !json.contains(&sector.name),
-            "sector {} leaked",
-            sector.name
-        );
+    // Each quote carries its company's sector, tied to the ticker.
+    let snap = public::market_snapshot(&w, w.state().now);
+    let s = w.state();
+    for q in &snap.quotes {
+        let t = s.market.by_symbol(&q.symbol).unwrap();
+        let corp = &s.corps[t.corp_id.0 as usize];
+        assert_eq!(q.sector, s.sectors[usize::from(corp.sector_id.0)].name);
+    }
+    // Private corporations exist in hidden state but never in market data.
+    let private: Vec<_> = s.corps.iter().filter(|c| c.ticker_id.is_none()).collect();
+    assert_eq!(private.len(), 25);
+    assert_eq!(snap.quotes.len(), 3);
+    for c in private {
+        assert!(!json.contains(&c.name), "private firm {} leaked", c.name);
     }
 }
 

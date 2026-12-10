@@ -14,5 +14,5 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 ## [Unreleased]
 
 - engine: deterministic seeded RNG, baseline Parquet ingest, schema §2–§5
-  world state, co-movement sectors, two-channel public boundary (market
-  data + rendered documents), `config/world.toml`.
+  world state, co-movement sectors, hidden private corporations, two-channel
+  public boundary (market data + rendered documents), `config/world.toml`.

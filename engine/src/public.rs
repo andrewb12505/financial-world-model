@@ -4,10 +4,11 @@
 //! There are exactly **two outbound channels**, mirroring what a person can
 //! see on the public internet:
 //!
-//! 1. **Market data** ([`MarketSnapshot`], [`PublicBar`]): the raw numbers an
-//!    exchange quote board shows: symbol, prices, hourly OHLCV bars, whether
-//!    the listing trades. This is the only structured data the engine sends
-//!    the exchange.
+//! 1. **Market data** ([`MarketSnapshot`], [`PublicBar`]): what an exchange
+//!    quote board shows: symbol, the listing's sector, prices, hourly OHLCV
+//!    bars, whether the listing trades. This is the only structured data the
+//!    engine sends the exchange. Private corporations have no listing and
+//!    never appear here.
 //! 2. **Documents** ([`PublishedDocument`]): Tera-rendered HTML pages
 //!    (earnings reports, filings, news, social posts, government notices; see
 //!    [`crate::render`]). Fundamentals, politics, sectors and events reach the
@@ -73,6 +74,9 @@ pub struct PublicBar {
 #[serde(deny_unknown_fields)]
 pub struct Quote {
     pub symbol: Symbol,
+    /// The listed company's sector, as finance sites show it next to the
+    /// ticker.
+    pub sector: String,
     pub current_price: f64,
     pub last_close: f64,
     pub last_close_at: SimTime,
@@ -106,14 +110,23 @@ pub struct PublishedDocument {
 /// within it, e.g. the 15:00 ET decision point, at which the 16:00 bar
 /// does not exist yet).
 pub fn market_snapshot(world: &World, as_of: SimTime) -> MarketSnapshot {
-    let quotes = world
-        .state()
+    let state = world.state();
+    let sector_name = |t: &crate::market::TickerState| {
+        state
+            .corps
+            .get(t.corp_id.0 as usize)
+            .and_then(|c| state.sectors.get(usize::from(c.sector_id.0)))
+            .map(|s| s.name.clone())
+            .unwrap_or_default()
+    };
+    let quotes = state
         .market
         .tickers
         .iter()
         .filter(|t| t.last_close_at <= as_of)
         .map(|t| Quote {
             symbol: t.symbol.clone(),
+            sector: sector_name(t),
             current_price: t.current_price,
             last_close: t.last_close,
             last_close_at: t.last_close_at,
