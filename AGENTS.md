@@ -8,10 +8,10 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - `technical_document.md` — the technical doc: stack, boundaries, protocols, security, testing, scoring, leaderboard.
 - `engine/` — Rust simulation engine (all hidden state, in memory).
 - `exchange/` — TypeScript (Fastify) mock exchange: public mirror, accounts, REST API, UI.
-- `harness/` — Python scoring harness (separate project; runs offline against archives and the exchange API).
-- `benchmark/` — benchmark code and config: golden prompt, golden config, and the scoring rubric (mirrored in `benchmark/README.md` from technical_document.md §11).
+- `harness/` — Python agent harness: runs the agent loop against the exchange API during a run; no scoring.
+- `benchmark/` — separate Python project run after the engine/exchange/harness cycle: official versioned configs (golden prompt, golden config), reading of all hashed artifacts, scoring math and results (rubric mirrored in `benchmark/README.md` from technical_document.md §11).
 - `CHANGELOG.md` (root) + per-part `CHANGELOG.md` files — release notes, edited directly (Keep-a-Changelog schema; root is the stack-release digest).
-- `config/` — injected run configuration (`world.toml`, `arena.toml`); read-only at runtime.
+- `config/` — injected run configuration (`world.toml`, `model.toml`); read-only at runtime.
 - `scorecards/` — curated benchmark scorecards, one JSON per model.
 - `runs/` — local run archives; **gitignored, never committed**.
 
@@ -133,7 +133,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - Dependency install scripts are disabled via `exchange/.npmrc` (`ignore-scripts=true`) — supply-chain hardening against postinstall-script worms; if a future dependency genuinely needs build scripts, revisit this decision explicitly.
 - Never log secrets or tokens; error responses must not leak internal state (design §2.5 applies to error paths too).
 
-**Python (harness)**
+**Python (harness, benchmark)**
 - Type hints where practical; small focused scripts over frameworks.
 
 **General**

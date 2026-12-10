@@ -13,6 +13,14 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- docs: `technical_document.md` rewritten (v2, same section numbers) with
+  the exchange-hosted mock web, agent tools and limits, access model,
+  per-turn prompt and memory notes, operator metrics, run plan
+  (3 × 8.5-year runs, short-term score at 4.5 years) and deferred scoring
+  principles; `benchmark/README.md` mirrors its §11.
+- repo: `benchmark/` is a separate Python project that scores finished,
+  hashed run archives; the harness only runs the agent loop. The planned
+  `arena.toml` is replaced by `model.toml` (`AGENTS.md`, `CONTRIBUTING.md`).
 - engine: deterministic seeded RNG, baseline Parquet ingest, schema §2–§5
   world state, co-movement sectors, hidden private corporations, two-channel
   public boundary (market data + rendered documents), `config/world.toml`.
