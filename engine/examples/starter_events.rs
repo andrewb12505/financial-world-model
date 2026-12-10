@@ -20,7 +20,6 @@
 use anyhow::{Context, Result};
 use engine::baseline::Baseline;
 use engine::config::WorldConfig;
-use engine::events::EventKind;
 use engine::newsroom::Newsroom;
 use engine::publish::{Publisher, PublisherConfig};
 use engine::world::World;
@@ -34,7 +33,7 @@ fn main() -> Result<()> {
         .next()
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("config/world.toml"));
-    let rounds: usize = args.next().map(|r| r.parse()).transpose()?.unwrap_or(2);
+    let rounds: u32 = args.next().map(|r| r.parse()).transpose()?.unwrap_or(2);
 
     let cfg = WorldConfig::load(&config_path)
         .with_context(|| format!("loading {}", config_path.display()))?;
@@ -42,19 +41,8 @@ fn main() -> Result<()> {
     let baseline = Arc::new(Baseline::load_dir(&cfg.baseline_dir).context("loading baseline")?);
     let mut world = World::initialize(baseline, &cfg).context("initializing world")?;
 
-    // Every 3 hours from the close, so stories land overnight and on the
-    // next session alike.
-    let t0 = world.state().now;
-    let mut slot = 0;
-    for _ in 0..rounds {
-        for kind in EventKind::ALL {
-            slot += 1;
-            let at = t0.add_minutes(180 * slot);
-            match newsroom.emit(&mut world, kind, at) {
-                Ok(_) => {}
-                Err(e) => eprintln!("skipped {kind:?} at {at}: {e}"),
-            }
-        }
+    for (kind, at, e) in newsroom.emit_starter_rounds(&mut world, rounds) {
+        eprintln!("skipped {kind:?} at {at}: {e}");
     }
 
     // Planned layout (future work, not built yet): every run writes its

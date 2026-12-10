@@ -1,5 +1,7 @@
-//! Engine entry point: load config and baseline, initialize the world,
-//! push anything published to the exchange, and report a run summary.
+//! Engine entry point: load config and baseline, initialize the world, emit
+//! the configured starter events (`[starter]` in `world.toml`; scaffolding
+//! until the simulation loop exists), push everything published to the
+//! exchange, and report a run summary.
 //!
 //! Publishing is on when `FWM_EXCHANGE_INGEST_URL` is set (see
 //! [`engine::publish`]).
@@ -62,7 +64,10 @@ fn main() -> Result<()> {
     );
 
     let started = Instant::now();
-    let world = World::initialize(baseline, &cfg).context("initializing world")?;
+    let mut world = World::initialize(baseline, &cfg).context("initializing world")?;
+    for (kind, at, reason) in newsroom.emit_starter_rounds(&mut world, cfg.starter.rounds) {
+        info!(?kind, %at, %reason, "starter event skipped");
+    }
     let state = world.state();
     let (calibrated, fallback) = calibration_summary(state);
     let sectors = world.sector_report();
@@ -72,6 +77,8 @@ fn main() -> Result<()> {
         now = %state.now,
         round = state.round,
         corporations = state.corps.len(),
+        events = state.events.len(),
+        documents = state.media.len(),
         calibrated,
         fallback,
         sectors = state.sectors.len(),
@@ -85,8 +92,16 @@ fn main() -> Result<()> {
         "world initialized"
     );
     if let Some(mut publisher) = publisher {
+        // Everything emitted so far, including coverage published after
+        // `now` (outlets lag the event).
+        let as_of = state
+            .media
+            .iter()
+            .map(|m| m.published_at)
+            .max()
+            .unwrap_or(state.now);
         let sent = publisher
-            .publish(&world, state.now)
+            .publish(&world, as_of)
             .context("publishing to the exchange")?;
         info!(
             documents = sent,

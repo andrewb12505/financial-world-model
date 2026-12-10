@@ -68,3 +68,8 @@ corp_tax_rate = 0.21
 headcount = 2200000
 workload_ratio_mean = 1.02
 workload_ratio_sd = 0.02
+
+# Starter events emitted at startup, then pushed to the exchange. Temporary:
+# until the simulation loop exists, this is how a run produces documents.
+[starter]
+rounds = 2
