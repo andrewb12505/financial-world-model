@@ -17,8 +17,10 @@
 //! | `public_sentiment` | [`CorpState::public_sentiment`] | never; inferred from coverage |
 //! | `party_alignment` | [`CorpState::party_alignment`] | never; companies don't announce it |
 //! | `quarterly_revenue` | [`CorpState::quarterly_revenue`] | earnings report documents ([`Filing`]) |
-//! | `operating_margin` | [`CorpState::operating_margin`] | never directly |
+//! | `operating_margin` | [`CorpState::operating_margin`] | derivable from a filing's operating income ÷ revenue |
 //! | `cash_reserve` | [`CorpState::cash_reserve`] | earnings report documents ([`Filing`]) |
+//! | *(added)* net income | [`Filing::net_income`] | earnings report documents |
+//! | *(added)* operating income, income tax, period end | [`Filing`] | Form 10-Q and press release |
 //! | `spin_propensity` | [`CorpState::spin_propensity`] | never; inferred from track record |
 //! | `next_earnings_tick` | [`CorpState::next_earnings_day`] | scheduling announcements |
 //!
@@ -33,7 +35,7 @@
 //! (the demand pool `market_share` is a fraction of). Baseline corporations
 //! have no reported name; their name is their symbol.
 
-use crate::clock::{SimTime, TradingDay};
+use crate::clock::{Date, SimTime, TradingDay};
 use crate::ids::{CorpId, SectorId, TickerId};
 use serde::{Deserialize, Serialize};
 
@@ -67,16 +69,86 @@ pub struct FiscalQuarter {
     pub quarter: u8,
 }
 
+impl FiscalQuarter {
+    /// The quarter after this one.
+    pub fn next(self) -> Self {
+        if self.quarter >= 4 {
+            Self {
+                year: self.year + 1,
+                quarter: 1,
+            }
+        } else {
+            Self {
+                year: self.year,
+                quarter: self.quarter + 1,
+            }
+        }
+    }
+}
+
 /// A quarterly disclosure: the figures as stated in the corporation's
 /// latest earnings report, frozen at `filed_at`. Internal record; it feeds
 /// the report's template and lets the evaluator know exactly what was
 /// disclosed. It is never published as data.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Filing {
+    /// Fiscal label. Fiscal years need not match calendar years: the
+    /// period's actual last day is [`Filing::period_end`].
     pub period: FiscalQuarter,
+    /// Last day of the fiscal quarter reported; always before `filed_at`.
+    pub period_end: Date,
     pub filed_at: SimTime,
     pub quarterly_revenue: f64,
+    /// `revenue × operating margin`.
+    pub operating_income: f64,
+    /// Corporate tax on positive operating income; zero on a loss.
+    pub income_tax: f64,
+    /// `operating_income − income_tax`; the quarter's change in cash.
+    pub net_income: f64,
     pub cash_reserve: f64,
+}
+
+/// A quarter's income statement, as reported.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Income {
+    pub operating_income: f64,
+    pub income_tax: f64,
+    pub net_income: f64,
+}
+
+/// A quarter's income: `revenue × margin`, taxed at `tax_rate` when
+/// positive (losses are untaxed).
+pub fn income(revenue: f64, operating_margin: f64, tax_rate: f64) -> Income {
+    let operating_income = revenue * operating_margin;
+    let income_tax = if operating_income > 0.0 {
+        operating_income * tax_rate
+    } else {
+        0.0
+    };
+    Income {
+        operating_income,
+        income_tax,
+        net_income: operating_income - income_tax,
+    }
+}
+
+/// Minimum days between a quarter's end and its report: closing the books
+/// takes a few weeks.
+pub const REPORTING_LAG_DAYS: i64 = 20;
+
+/// The last fiscal quarter-end a report filed on `report` can cover: the
+/// end of the month before `report − REPORTING_LAG_DAYS`. Reports therefore
+/// come 20–51 days after the quarter closes.
+pub fn period_end_before(report: Date) -> Date {
+    report
+        .add_days(-REPORTING_LAG_DAYS)
+        .add_months(-1)
+        .end_of_month()
+}
+
+/// The quarter-end three months after `period_end`.
+pub fn next_period_end(period_end: Date) -> Date {
+    period_end.add_months(3).end_of_month()
 }
 
 /// Per-corporation state (schema §3).

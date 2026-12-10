@@ -11,11 +11,11 @@
 //!
 //! | layer | module | role |
 //! |---|---|---|
-//! | baseline | [`baseline`] | real Nasdaq hourly history (`config/v1`), parsed once, immutable |
+//! | baseline | [`baseline`] | real Nasdaq hourly history (`config/baseline/v1`), parsed once, immutable |
 //! | §2 market & pricing | [`market`] (+ [`calibration`]) | `TickerState`, `HourlyBar`, intraday profile |
 //! | §3 corporate | [`corp`] (+ [`sectors`], [`private`]) | `CorpState`, filings, sectors grouped by co-movement |
 //! | §4 politics & government | [`politics`] | `PoliticsState`, `GovState`, contracts |
-//! | §5 events & media | [`events`] | `EventRecord`, `MediaItem` |
+//! | §5 events & media | [`events`] (+ [`newsroom`]) | `EventRecord`, `MediaItem`, `EventKind`; starter events and their wire stories |
 //! | public projection | [`public`] | market data + published documents only |
 //! | documents | [`render`] | Tera templates → HTML pages |
 //! | determinism | [`rng`] | master seed → addressed ChaCha8 sub-streams |
@@ -41,6 +41,7 @@ pub mod corp;
 pub mod events;
 pub mod ids;
 pub mod market;
+pub mod newsroom;
 pub mod politics;
 pub mod private;
 pub mod public;

@@ -86,6 +86,11 @@ pub enum StreamDomain {
     /// Private-corporation name draws (kept apart from traits so redrawing a
     /// colliding name never shifts them).
     PrivateName = 10,
+    /// Per-corporation disclosure profile: the cost-structure split, filer
+    /// details and officers its filings print. Addressed by `corp_id` and
+    /// redrawn identically for every report, so it is stable across quarters
+    /// without being stored.
+    Disclosure = 11,
 }
 
 /// Derives every sub-stream of a world from its [`MasterSeed`].

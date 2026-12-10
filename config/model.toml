@@ -1,0 +1,45 @@
+config_version = "0.0.0"
+
+# Model configuration: the model under test and the benchmark-run settings
+# (technical_document.md §3.3). Injected at startup, immutable for the life
+# of a run, like world.toml.
+#
+# STUB: nothing reads this file yet. Values settled in technical_document.md
+# are filled in; open ones are commented out. The official values of every
+# benchmark-controlled setting (tool limits, memory cap, decision window,
+# prompt) live in benchmark/'s versioned golden config. A run whose values
+# here differ from it cannot produce an official scorecard.
+
+[model]
+# Model identity, runtime, context length and sampling settings are not
+# configured here: the harness reads them from the API it calls and writes
+# them into the run registry at startup (technical_document.md §4.4).
+reasoning = true             # the one toggle most models expose; always on (§11.4)
+
+[turn]
+# One turn = one decision window, from its start to the final portfolio
+# actions (§3.6).
+decision_time_et = "15:00"
+
+[tools]
+# Web tools (§3.5). Exchange REST calls are unrestricted.
+depth_limit = 5              # web calls (fetch + search) per turn
+per_host_limit = 3           # requests per host per turn, all paths
+give_up_after = 2            # failed attempts per URL per turn
+# redirect_hops = 5          # suggested; open
+# fetch_content_cap = 0      # parsed characters per fetch; open
+
+[memory]
+# The model's own note, carried into the next turn (§3.6).
+cap_chars = 4000
+
+[prompt]
+# The system prompt, versioned in place so it follows the same TOML
+# configuration convention as everything else. Every edit bumps `version`;
+# scores only count under the golden version (benchmark/). The daily
+# prompt's wording is fixed apart from the date line.
+version = "draft"
+# system = """
+# """
+# daily = """
+# """

@@ -1,6 +1,6 @@
-//! The baseline: real hourly market history loaded from `config/v1/*.parquet`.
+//! The baseline: real hourly market history loaded from `config/baseline/v1/*.parquet`.
 //!
-//! `config/v1` is a Nasdaq dump (Stooq hourly bars) through the **2026-12-09
+//! `config/baseline/v1` is a Nasdaq dump (Stooq hourly bars) through the **2026-12-09
 //! close**. That final close is simulation day 0; the simulation's first
 //! round is the next session. Most tickers carry history from 2024-08; the
 //! schema's calibration ("2026 history") uses the 2026 calendar year by

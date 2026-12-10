@@ -36,11 +36,19 @@ pub enum ConfigError {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldConfig {
+    /// Human label for this configuration, the file's first key
+    /// (technical_document.md §3.3). Bumped with every change to the file;
+    /// recorded next to the config hash.
+    pub config_version: String,
     /// The master seed. Same seed + same config + same baseline = same world.
     pub seed: MasterSeed,
     /// Directory of baseline Parquet files. Relative paths resolve against
     /// the config file's directory.
     pub baseline_dir: PathBuf,
+    /// Directory of `.tera` templates (see [`crate::render`]). Relative
+    /// paths resolve against the config file's directory.
+    #[serde(default = "default_templates_dir")]
+    pub templates_dir: PathBuf,
     #[serde(default)]
     pub calibration: CalibrationParams,
     #[serde(default)]
@@ -53,6 +61,10 @@ pub struct WorldConfig {
     pub politics: PoliticsInit,
     #[serde(default)]
     pub government: GovernmentInit,
+}
+
+fn default_templates_dir() -> PathBuf {
+    PathBuf::from("templates")
 }
 
 /// Initial conditions for corporations and sectors.
@@ -160,7 +172,8 @@ impl Default for GovernmentInit {
 }
 
 impl WorldConfig {
-    /// Read, parse and validate a config file; resolves `baseline_dir`.
+    /// Read, parse and validate a config file; resolves `baseline_dir` and
+    /// `templates_dir`.
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Io {
             path: path.to_path_buf(),
@@ -170,9 +183,11 @@ impl WorldConfig {
             path: path.to_path_buf(),
             source,
         })?;
-        if cfg.baseline_dir.is_relative() {
-            let base = path.parent().unwrap_or(Path::new("."));
-            cfg.baseline_dir = base.join(&cfg.baseline_dir);
+        let base = path.parent().unwrap_or(Path::new("."));
+        for dir in [&mut cfg.baseline_dir, &mut cfg.templates_dir] {
+            if dir.is_relative() {
+                *dir = base.join(&*dir);
+            }
         }
         cfg.validate()?;
         Ok(cfg)
@@ -182,6 +197,9 @@ impl WorldConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
         let bad = |m: &str| Err(ConfigError::Invalid(m.to_owned()));
         let nonneg = |v: f64| v.is_finite() && v >= 0.0;
+        if self.config_version.trim().is_empty() {
+            return bad("config_version must not be empty");
+        }
         self.calibration.validate().map_err(ConfigError::Invalid)?;
         self.sectors.validate().map_err(ConfigError::Invalid)?;
         self.private.validate().map_err(ConfigError::Invalid)?;
@@ -246,7 +264,8 @@ mod tests {
 
     #[test]
     fn minimal_config_parses_with_defaults() {
-        let cfg: WorldConfig = toml::from_str("seed = 7\nbaseline_dir = \"v1\"\n").unwrap();
+        let cfg: WorldConfig =
+            toml::from_str("config_version = \"t\"\nseed = 7\nbaseline_dir = \"v1\"\n").unwrap();
         assert_eq!(cfg.seed, MasterSeed(7));
         assert_eq!(cfg.corporate, CorporateInit::default());
         assert!(cfg.validate().is_ok());
@@ -255,19 +274,31 @@ mod tests {
     #[test]
     fn unknown_keys_are_rejected() {
         assert!(
-            toml::from_str::<WorldConfig>("seed = 1\nbaseline_dir = \"v1\"\nsed = 2\n").is_err()
+            toml::from_str::<WorldConfig>(
+                "config_version = \"t\"\nseed = 1\nbaseline_dir = \"v1\"\nsed = 2\n"
+            )
+            .is_err()
         );
         assert!(
             toml::from_str::<WorldConfig>(
-                "seed = 1\nbaseline_dir = \"v1\"\n[politics]\nleen_sd = 0.1\n"
+                "config_version = \"t\"\nseed = 1\nbaseline_dir = \"v1\"\n[politics]\nleen_sd = 0.1\n"
             )
             .is_err()
         );
     }
 
     #[test]
+    fn config_version_is_required_and_non_empty() {
+        assert!(toml::from_str::<WorldConfig>("seed = 1\nbaseline_dir = \"v1\"\n").is_err());
+        let cfg: WorldConfig =
+            toml::from_str("config_version = \" \"\nseed = 1\nbaseline_dir = \"v1\"\n").unwrap();
+        assert!(cfg.validate().is_err());
+    }
+
+    #[test]
     fn out_of_range_values_are_rejected() {
-        let mut cfg: WorldConfig = toml::from_str("seed = 1\nbaseline_dir = \"v1\"\n").unwrap();
+        let mut cfg: WorldConfig =
+            toml::from_str("config_version = \"t\"\nseed = 1\nbaseline_dir = \"v1\"\n").unwrap();
         cfg.government.corp_tax_rate = 1.5;
         assert!(cfg.validate().is_err());
     }

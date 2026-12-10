@@ -43,7 +43,7 @@ The golden prompt and golden config files land here as the benchmark spec is pre
 ### 4 Model setup and validation
 
 - **Reasoning mode is on** for every model that supports it, and reasoning tokens are recorded separately. Non-reasoning modes aren't benchmarked.
-- Sampling settings, context length and quantization are fixed per model in the run config and archived (§4.4).
+- Sampling settings, context length and quantization are read from the model's API by the harness at startup and archived with the run (§4.4).
 - A minimum context length applies to every benchmarked model, so that no model fails by overflow rather than by reasoning (value open, §13).
 - **Benchmark validation (hot/cold check):** run local models of increasing size and expect scores to rise with parameter count. An inversion or a flat line flags a problem with the prompt, the tools or the scoring.
   - Initial ladder, open to change: Gemma 4 4B (dense), Qwen4 35B-A3B (MoE, about 3B active), Qwen 3.8 Flash Next 116B-A35B (MoE, about 35B active).

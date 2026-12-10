@@ -21,6 +21,15 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 - repo: `benchmark/` is a separate Python project that scores finished,
   hashed run archives; the harness only runs the agent loop. The planned
   `arena.toml` is replaced by `model.toml` (`AGENTS.md`, `CONTRIBUTING.md`).
+- config: `config/model.toml` stub for benchmark-run settings, with the
+  settled tool limits, memory cap and a versioned `[prompt]` section for the
+  system prompt; template set and baseline live under
+  `config/templates/v1/` and `config/baseline/v1/`.
 - engine: deterministic seeded RNG, baseline Parquet ingest, schema §2–§5
   world state, co-movement sectors, hidden private corporations, two-channel
   public boundary (market data + rendered documents), `config/world.toml`.
+- engine: five starter events, each published as primary-source documents
+  (10-Q, press release, public law, award notice, poll topline, data
+  release) and covered by multiple fictional news outlets with generalized
+  figures and realistic page clutter (template set v1,
+  `config/templates/v1/`).

@@ -7,6 +7,7 @@
 use anyhow::{Context, Result};
 use engine::baseline::Baseline;
 use engine::config::WorldConfig;
+use engine::newsroom::Newsroom;
 use engine::world::{World, calibration_summary};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,6 +30,14 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| PathBuf::from("config/world.toml"));
     let cfg = WorldConfig::load(&config_path)
         .with_context(|| format!("loading {}", config_path.display()))?;
+
+    // Templates first: a broken corpus should fail before the slow loads.
+    let newsroom = Newsroom::load(&cfg.templates_dir)
+        .with_context(|| format!("loading templates from {}", cfg.templates_dir.display()))?;
+    info!(
+        templates = newsroom.renderer().templates().len(),
+        "templates loaded"
+    );
 
     let started = Instant::now();
     let baseline = Arc::new(

@@ -10,11 +10,59 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Starter events (`newsroom`, `events::EventKind`): earnings report,
+  corporate tax change, government contract award, poll release and sector
+  demand shift. Each is drawn from hidden state on its own
+  `(Events, event_id)` stream, fully rendered, and only then applied to
+  state, so a template error leaves the world untouched. Events run on the
+  24-hour clock; each page becomes public at its `published_at`.
+- Primary-source documents for every event, through the channel a real
+  issuer uses and with exact figures: a Form 10-Q (cover page, condensed
+  statements that foot, notes, MD&A with going-concern language when cash
+  runs short, risk factors, controls, exhibits, signatures) and an
+  investor-relations press release for earnings; enrolled public-law text
+  with roll call for tax changes; an agency award announcement for
+  contracts; a pollster's topline and methodology for polls; a statistics
+  bureau data release for sector demand.
+- Multi-outlet journalism: four fictional outlets with their own reporting
+  lags cover each event (1–4 articles). Articles generalize figures the way
+  reporters do (`newsroom::approx`: two significant figures with honest
+  hedges, change verbs from fixed size bands) and sit in realistic page
+  clutter: navigation, consent and paywall prompts, newsletter modals, ads
+  (`fragments/ads/`), comment counts and "related"/"most read" rails that
+  link only to the same outlet's earlier, already-published articles.
+  Several article variants per kind; an outlet avoids repeating a variant
+  on the same day.
+- Template set `v1` in `config/templates/v1/` (`templates_dir` in
+  `world.toml`; manifest in `set.toml`), the set the initial benchmark
+  version ships with. Later wording changes go into a new set. Bodies at `<channel>/<category>/<kind>/<name>.html.tera` (`filing/`,
+  `pr/`, `news/`), site chrome at `sites/<slug>.html.tera`, fragments under
+  `fragments/`. Bodies render first and are wrapped by their site; the
+  engine loads and checks the corpus at startup.
+- Contamination canary for template set v1 (`canary` in `set.toml`): a
+  leading Tera comment in every template file, and an HTML comment in every
+  rendered page, never part of the visible text.
+- htmx placeholders in the outlet and investor-relations site wrappers:
+  each site loads htmx from its own host and lazy-loads widgets (comments,
+  more stories, video, ad slots, paywall meter, newsletter, audio,
+  recommendations, stock quote) from same-host paths. A parser that runs no
+  JavaScript sees only loading placeholders, as on modern sites. The
+  partials are not served yet; no placeholder carries article content.
+- Filings carry `period_end` (fiscal quarter end, always before the report
+  date), `operating_income`, `income_tax` and `net_income` (losses
+  untaxed). Statement line items (cost of revenue, R&D, SG&A) split costs
+  by a per-company profile drawn from the new `Disclosure` RNG domain,
+  stable across quarters without being stored.
+- `MediaItem::outlet` (internal): the site a page appears on.
+- `Date::end_of_month`, `Date::add_months`, `Date::long`, `Weekday::name`.
+- `starter_events` example: renders events against the real world into
+  `runs/starter-events/` for reading, one file per page.
+
 - Deterministic RNG (`rng`): master seed → SHA-256-derived ChaCha8 key →
   addressed `(domain, entity)` sub-streams. Same seed always reproduces the
   same values, independent of entity count or draw order. Known-answer
   vectors cross-checked against an independent from-spec ChaCha8.
-- Baseline ingest (`baseline`): loads `config/v1/*.parquet` (Nasdaq hourly
+- Baseline ingest (`baseline`): loads `config/baseline/v1/*.parquet` (Nasdaq hourly
   bars through the 2026-12-09 close) with fail-fast schema/value validation;
   strips the `.US` ticker suffix; parsed data is immutable.
 - Schema §2–§5 as hidden state: `market` (`TickerState`, `HourlyBar`,
@@ -48,7 +96,8 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 - Time (`clock`): canonical UTC `SimTime`, hourly 24-hour clock (events and
   media at any hour), Nasdaq session calendar, Warsaw→UTC baseline mapping.
 - `config/world.toml` run configuration (seed, calibration, initial
-  conditions); unknown keys rejected.
+  conditions); unknown keys rejected. Its first key is a required,
+  non-empty `config_version`.
 - `clippy.toml` determinism guards: bans `HashMap`/`HashSet`, entropy-seeded
   and ad-hoc RNGs, and `SystemTime::now`.
 - Tests: unit tests, golden determinism suite with pinned fingerprint,

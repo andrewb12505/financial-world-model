@@ -1,5 +1,5 @@
 //! Shared test fixtures: synthetic baseline Parquet files in the exact
-//! `config/v1` source schema (nullable UTF-8 strings, `$`-prefixed prices,
+//! `config/baseline/v1` source schema (nullable UTF-8 strings, `$`-prefixed prices,
 //! Europe/Warsaw bar-end timestamps), small enough for debug-mode tests.
 #![allow(dead_code)]
 
@@ -175,10 +175,17 @@ pub fn config_with_private(seed: u64, dir: &Path, n: u32) -> WorldConfig {
     cfg
 }
 
+/// The repository's current template set (`config/templates/v1`).
+pub fn templates_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../config/templates/v1")
+}
+
 pub fn config(seed: u64, dir: &Path) -> WorldConfig {
     WorldConfig {
+        config_version: "test".into(),
         seed: MasterSeed(seed),
         baseline_dir: dir.to_path_buf(),
+        templates_dir: templates_dir(),
         calibration: Default::default(),
         // Only AAA and BBB have enough history to cluster.
         sectors: engine::sectors::SectorParams {

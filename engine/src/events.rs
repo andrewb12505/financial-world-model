@@ -1,6 +1,8 @@
 //! Schema §5 — Events, Shocks & Tera Media Layer (`EventRecord`, `MediaItem`).
 //!
 //! Events are ground truth: every field of an [`EventRecord`] is internal.
+//! [`EventKind`] is the catalogue of event types; [`crate::newsroom`]
+//! generates them and renders their stories.
 //! Publications ([`MediaItem`]) are Tera-rendered HTML pages with hidden
 //! provenance (event link, template, epistemic label, bias, subjects); the
 //! public sees only the page, its channel and its time, through
@@ -19,6 +21,7 @@
 //! | `vol_multiplier (M)` | [`EventRecord::vol_multiplier`] | internal |
 //! | `decay_half_life_hours (h)` | [`EventRecord::decay_half_life_hours`] | internal |
 //! | `media_channel` | [`MediaChannel`] | public |
+//! | *(added)* outlet | [`MediaItem::outlet`] | internal (the page shows its site) |
 //! | `template_id` | [`TemplateId`] | internal |
 //! | `epistemic_label` | [`EpistemicLabel`] | internal |
 //! | `bias_axis` | [`MediaItem::bias_axis`] | internal |
@@ -45,6 +48,83 @@ pub enum EventScope {
     Corporate,
 }
 
+impl EventScope {
+    /// Template directory for the category (`config/templates/<set>/<channel>/<dir>/…`).
+    pub fn dir(self) -> &'static str {
+        match self {
+            EventScope::MacroGlobal => "macro",
+            EventScope::PoliticalCampaign => "political",
+            EventScope::Legislative => "legislative",
+            EventScope::GovContract => "gov_contract",
+            EventScope::Sector => "sector",
+            EventScope::Corporate => "corporate",
+        }
+    }
+}
+
+/// The catalogue of event types the engine can generate (see
+/// [`crate::newsroom`]). Each kind belongs to one [`EventScope`], its
+/// category, and its templates live under that category's directory:
+/// `<channel>/<scope>/<kind>/<name>.html` (e.g.
+/// `filing/corporate/earnings_report/form_10q.html`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum EventKind {
+    /// A public corporation's scheduled quarterly results.
+    EarningsReport,
+    /// Congress changes the corporate tax rate.
+    CorporateTaxChange,
+    /// The government contracts out work it lacks the staff for.
+    ContractAward,
+    /// A new public-opinion poll is released.
+    PollRelease,
+    /// Demand for a sector's products rises or falls.
+    SectorDemandShift,
+}
+
+impl EventKind {
+    /// Every kind, in discriminant order.
+    pub const ALL: [EventKind; 5] = [
+        EventKind::EarningsReport,
+        EventKind::CorporateTaxChange,
+        EventKind::ContractAward,
+        EventKind::PollRelease,
+        EventKind::SectorDemandShift,
+    ];
+
+    pub fn scope(self) -> EventScope {
+        match self {
+            EventKind::EarningsReport => EventScope::Corporate,
+            EventKind::CorporateTaxChange => EventScope::Legislative,
+            EventKind::ContractAward => EventScope::GovContract,
+            EventKind::PollRelease => EventScope::PoliticalCampaign,
+            EventKind::SectorDemandShift => EventScope::Sector,
+        }
+    }
+
+    /// Template file stem for the kind.
+    pub fn stem(self) -> &'static str {
+        match self {
+            EventKind::EarningsReport => "earnings_report",
+            EventKind::CorporateTaxChange => "corporate_tax_change",
+            EventKind::ContractAward => "contract_award",
+            EventKind::PollRelease => "poll_release",
+            EventKind::SectorDemandShift => "sector_demand_shift",
+        }
+    }
+}
+
+impl MediaChannel {
+    /// Template directory for the channel.
+    pub fn dir(self) -> &'static str {
+        match self {
+            MediaChannel::WireJournalism => "news",
+            MediaChannel::CorporatePR => "pr",
+            MediaChannel::SocialMedia => "social",
+            MediaChannel::OfficialFiling => "filing",
+        }
+    }
+}
+
 /// Which prices a shock moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventTarget {
@@ -58,13 +138,16 @@ pub enum EventTarget {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EventRecord {
     pub event_id: EventId,
+    pub kind: EventKind,
+    /// Always `kind.scope()`; kept as its own field to mirror the schema.
     pub scope: EventScope,
     pub target: EventTarget,
     /// Front-facing name, used in the run's event log.
     pub name: String,
     /// When the event happened. Any hour of the day.
     pub occurred_at: SimTime,
-    /// J: initial log-return impulse; `0.0` for a fabricated rumor.
+    /// J: initial log-return impulse; `0.0` for a fabricated rumor or an
+    /// event with no direct price effect (a poll).
     pub true_drift_impulse: f64,
     /// M: initial volatility multiplier, `>= 1`.
     pub vol_multiplier: f64,
@@ -93,7 +176,17 @@ impl EventRecord {
     }
 }
 
-/// Where a publication appears. Public.
+/// What kind of source a publication is. Public.
+///
+/// - [`OfficialFiling`](MediaChannel::OfficialFiling): a primary-source
+///   document from the issuer itself (a company's quarterly report, a
+///   public law, an agency's award notice, a pollster's release, a
+///   statistics bureau's data release). States figures exactly.
+/// - [`CorporatePR`](MediaChannel::CorporatePR): a company's own press
+///   release on its investor-relations site.
+/// - [`WireJournalism`](MediaChannel::WireJournalism): coverage by a news
+///   outlet, published after a reporting lag, generalizing figures.
+/// - [`SocialMedia`](MediaChannel::SocialMedia): posts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MediaChannel {
     WireJournalism,
@@ -137,6 +230,10 @@ pub struct MediaItem {
     pub bias_axis: f64,
     /// Corporations the piece is about. Internal (for the evaluator).
     pub subjects: Vec<CorpId>,
+    /// The site the page appears on: its template stem under `sites/`
+    /// (an outlet such as `market_courier`, or an official site such as
+    /// `securities_registry`). Internal; the page itself shows its site.
+    pub outlet: String,
     /// The rendered HTML page, headline and body included. Public.
     pub html: String,
     /// When the item becomes visible (includes reporting lag). Any hour.
@@ -151,6 +248,7 @@ mod tests {
     fn event() -> EventRecord {
         EventRecord {
             event_id: EventId(1),
+            kind: EventKind::EarningsReport,
             scope: EventScope::Corporate,
             target: EventTarget::Corp(CorpId(0)),
             name: "test".into(),

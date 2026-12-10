@@ -77,6 +77,7 @@ pub struct World {
     baseline: Arc<Baseline>,
     calendar: TradingCalendar,
     sector_report: SectorReport,
+    config: WorldConfig,
     state: WorldState,
 }
 
@@ -140,6 +141,7 @@ impl World {
             baseline,
             calendar,
             sector_report,
+            config: cfg.clone(),
             state: WorldState {
                 round: 1,
                 now: day0_close,
@@ -182,6 +184,11 @@ impl World {
 
     pub fn sector_report(&self) -> &SectorReport {
         &self.sector_report
+    }
+
+    /// The configuration the world was initialized with.
+    pub fn config(&self) -> &WorldConfig {
+        &self.config
     }
 
     /// Day 0: the baseline's final session.
@@ -396,6 +403,7 @@ fn init_corps(
         })
         .collect();
     let period = last_completed_quarter(day0);
+    let calendar = TradingCalendar::new(day0);
 
     let corps = drafts
         .into_iter()
@@ -437,11 +445,26 @@ fn init_corps(
                 cash_reserve,
                 spin_propensity,
                 next_earnings_day: is_public.then_some(TradingDay(earnings_draw)),
-                last_filing: is_public.then_some(Filing {
-                    period,
-                    filed_at: day0_close,
-                    quarterly_revenue,
-                    cash_reserve,
+                last_filing: is_public.then(|| {
+                    let income = crate::corp::income(
+                        quarterly_revenue,
+                        operating_margin,
+                        cfg.government.corp_tax_rate,
+                    );
+                    // The quarter before the one the first report covers,
+                    // so consecutive reports are three months apart.
+                    let first_report = calendar.date_of(TradingDay(earnings_draw));
+                    let covered = crate::corp::period_end_before(first_report);
+                    Filing {
+                        period,
+                        period_end: covered.add_months(-3).end_of_month(),
+                        filed_at: day0_close,
+                        quarterly_revenue,
+                        operating_income: income.operating_income,
+                        income_tax: income.income_tax,
+                        net_income: income.net_income,
+                        cash_reserve,
+                    }
                 }),
             }
         })

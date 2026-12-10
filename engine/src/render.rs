@@ -68,14 +68,12 @@ impl Renderer {
         sources.sort();
         let mut tera = Tera::new();
         tera.autoescape_on([".html"]);
-        let mut names = Vec::with_capacity(sources.len());
-        for (name, source) in &sources {
-            if !name.ends_with(".html") {
-                return Err(RenderError::NotHtml(name.clone()));
-            }
-            tera.add_raw_template(name, source)?;
-            names.push(name.clone());
+        if let Some((name, _)) = sources.iter().find(|(n, _)| !n.ends_with(".html")) {
+            return Err(RenderError::NotHtml(name.clone()));
         }
+        // One batch, so `{% extends %}` resolves regardless of name order.
+        tera.add_raw_templates(sources.iter().map(|(n, s)| (n.as_str(), s.as_str())))?;
+        let names = sources.into_iter().map(|(n, _)| n).collect();
         Ok(Self { tera, names })
     }
 
@@ -92,6 +90,11 @@ impl Renderer {
             })
             .collect::<Result<_, _>>()?;
         Self::from_sources(loaded.iter().map(|(n, s)| (n.as_str(), s.as_str())))
+    }
+
+    /// Whether a template with this name is loaded.
+    pub fn has(&self, template: &TemplateId) -> bool {
+        self.names.binary_search(&template.0).is_ok()
     }
 
     /// Template names, sorted.
