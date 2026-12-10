@@ -114,7 +114,8 @@ financial-world-model/
   - The exchange verifies token and signature on the raw body before parsing, and acknowledges with any 2xx.
   - `sequence` starts at 1 and rises by one per acknowledged batch. An unacknowledged batch is re-sent unchanged under the same sequence, so a repeat is a duplicate.
   - Transport errors, 5xx and 429 are retried with backoff; other statuses fail at once.
-  - Configuration is deployment, not world, so it comes from the environment: `FWM_EXCHANGE_INGEST_URL` (unset = publishing off), and `FWM_PUBLISH_TOKEN` and `FWM_PUBLISH_KEY` (≥ 32 bytes), each also readable from a docker secret via its `_FILE` form. Secrets are never logged.
+  - Plain HTTP only: the stack communicates inside its docker-compose network, so the engine is built without TLS. Authenticity comes from the signature and token.
+  - Configuration is deployment, not world, so it comes from the environment: `FWM_EXCHANGE_INGEST_URL` (an `http://` URL; unset = publishing off), and `FWM_PUBLISH_TOKEN` and `FWM_PUBLISH_KEY` (≥ 32 bytes), each also readable from a docker secret via its `_FILE` form. Secrets are never logged.
 - Whether the agent's orders flow back into the engine and move prices is **open** (§13). It needs an inbound path, which would change §6.
 
 ### 3.2 Access model: what the agent can read, write and know

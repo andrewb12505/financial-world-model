@@ -18,6 +18,10 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   Secrets come from env or docker-secret files and are never logged.
   Publishing is off without an endpoint. Wired into the engine binary and
   the `starter_events` example. The engine still opens no inbound port.
+  Plain HTTP only: `ureq` is built without default features (no TLS, no
+  gzip), since the stack talks over its internal compose network. The
+  TLS-only license allowances (ISC, MIT-0, CDLA-Permissive-2.0) are gone
+  from `deny.toml`.
 - Page URLs (technical_document.md §3.4): every published page has one URL
   on its authoring entity's host: a fixed host per outlet and government
   body (`.example`, `.gov.example`), and one per company investor-relations

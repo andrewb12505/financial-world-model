@@ -302,6 +302,11 @@ fn configuration_comes_from_the_environment() {
             token.clone(),
             key.clone(),
         ],
+        vec![
+            ("FWM_EXCHANGE_INGEST_URL", "https://exchange:8080/in".into()),
+            token.clone(),
+            key.clone(),
+        ],
     ] {
         let err = PublisherConfig::from_lookup(env(&bad)).unwrap_err();
         let msg = err.to_string();

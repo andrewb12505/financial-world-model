@@ -41,12 +41,16 @@
 //!
 //! | Variable | Meaning |
 //! |---|---|
-//! | `FWM_EXCHANGE_INGEST_URL` | Full ingestion URL; unset = publishing off |
+//! | `FWM_EXCHANGE_INGEST_URL` | Full `http://` ingestion URL; unset = publishing off |
 //! | `FWM_PUBLISH_TOKEN` / `FWM_PUBLISH_TOKEN_FILE` | Bearer token |
 //! | `FWM_PUBLISH_KEY` / `FWM_PUBLISH_KEY_FILE` | HMAC key, ≥ 32 bytes |
 //!
 //! The `_FILE` forms read a docker secret; they win over the plain forms.
 //! Secrets are never logged or included in errors.
+//!
+//! The engine is built without TLS (`ureq` without default features): it
+//! only talks to the exchange over the compose stack's internal network,
+//! where the HMAC signature and bearer token provide authenticity.
 
 use crate::clock::SimTime;
 use crate::ids::MediaId;
@@ -144,9 +148,11 @@ impl PublisherConfig {
             return Ok(None);
         };
         let endpoint = endpoint.trim().to_owned();
-        if !(endpoint.starts_with("http://") || endpoint.starts_with("https://")) {
+        // The engine is built without TLS: it only ever talks to the
+        // exchange inside the compose network.
+        if !endpoint.starts_with("http://") {
             return Err(PublishError::Config(
-                "FWM_EXCHANGE_INGEST_URL must be an http(s) URL".into(),
+                "FWM_EXCHANGE_INGEST_URL must be an http:// URL (no TLS support)".into(),
             ));
         }
         let secret = |name: &str| -> Result<Secret, PublishError> {
