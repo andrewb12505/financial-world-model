@@ -63,8 +63,8 @@ financial-world-model/
 ├── config/
 │   ├── world.toml            # world setup: seed, scale, corp band
 │   ├── model.toml            # the run's model + benchmark-run settings (§3.3)
-│   ├── templates/            # Tera template corpus (versioned set, §5.3)
-│   └── v1/                   # baseline dataset (Nasdaq hourly parquet)
+│   ├── templates/v1/         # Tera template set v1 + set.toml manifest (§5.3)
+│   └── baseline/v1/          # baseline dataset v1 (Nasdaq hourly parquet)
 ├── engine/                   # Rust: src/, tests/ (golden determinism), examples/
 ├── exchange/                 # TypeScript: Fastify routes, mock-web hosting, search
 ├── harness/                  # Python: agent loop, tools, turn archive
@@ -129,7 +129,7 @@ financial-world-model/
 
 - Config is **injected files**: `config/world.toml` + `config/model.toml` (+ seed), mounted read-only at startup.
   - `world.toml`: the simulated world (seed, scale, corp band).
-  - `model.toml`: configurable information for the benchmark run: model identity, runtime, sampling settings, context length, reasoning mode, decision window, tool limits (§3.5), memory note cap (§3.6).
+  - `model.toml`: configurable information for the benchmark run: model identity, runtime, sampling settings, context length, reasoning mode, decision window, tool limits (§3.5), memory note cap (§3.6), and the system and daily prompts in their own versioned `[prompt]` section, so prompts follow the same TOML convention as the rest of the configuration.
   - The official values for everything the benchmark controls (tool limits, memory cap, decision window, prompt) live in `benchmark/`'s versioned golden config. A run whose benchmark-controlled values differ from the golden config can't produce an official scorecard.
   - An earlier `arena.toml` (several LLMs competing in one simulation) is dropped: neither practical nor useful for a stable first benchmark.
 - Config is **immutable for the duration of a run**; there is no hot reload. A change after start would break the determinism guarantee.
