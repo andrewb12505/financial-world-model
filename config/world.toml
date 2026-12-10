@@ -1,3 +1,5 @@
+config_version = "0.1.0"
+
 # World configuration — injected at startup, immutable for the life of a run.
 # Unknown keys are rejected. Omitted sections take the documented defaults in
 # engine/src/config.rs; the values below restate them so they are visible and

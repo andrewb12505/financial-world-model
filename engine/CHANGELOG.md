@@ -96,7 +96,8 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 - Time (`clock`): canonical UTC `SimTime`, hourly 24-hour clock (events and
   media at any hour), Nasdaq session calendar, Warsaw→UTC baseline mapping.
 - `config/world.toml` run configuration (seed, calibration, initial
-  conditions); unknown keys rejected.
+  conditions); unknown keys rejected. Its first key is a required,
+  non-empty `config_version`.
 - `clippy.toml` determinism guards: bans `HashMap`/`HashSet`, entropy-seeded
   and ad-hoc RNGs, and `SystemTime::now`.
 - Tests: unit tests, golden determinism suite with pinned fingerprint,

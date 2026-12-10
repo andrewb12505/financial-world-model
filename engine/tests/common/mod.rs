@@ -182,6 +182,7 @@ pub fn templates_dir() -> std::path::PathBuf {
 
 pub fn config(seed: u64, dir: &Path) -> WorldConfig {
     WorldConfig {
+        config_version: "test".into(),
         seed: MasterSeed(seed),
         baseline_dir: dir.to_path_buf(),
         templates_dir: templates_dir(),
