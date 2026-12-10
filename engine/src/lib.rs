@@ -17,6 +17,7 @@
 //! | §4 politics & government | [`politics`] | `PoliticsState`, `GovState`, contracts |
 //! | §5 events & media | [`events`] (+ [`newsroom`]) | `EventRecord`, `MediaItem`, `EventKind`; starter events and their wire stories |
 //! | public projection | [`public`] | market data + published documents only |
+//! | outbound push | [`publish`] | signed document batches to the exchange; no inbound port |
 //! | documents | [`render`] | Tera templates → HTML pages |
 //! | determinism | [`rng`] | master seed → addressed ChaCha8 sub-streams |
 //! | time | [`clock`] | UTC [`clock::SimTime`], 24-hour clock, Nasdaq session calendar |
@@ -45,6 +46,7 @@ pub mod newsroom;
 pub mod politics;
 pub mod private;
 pub mod public;
+pub mod publish;
 pub mod render;
 pub mod rng;
 pub mod sectors;

@@ -1,5 +1,8 @@
-//! Engine entry point: load config and baseline, initialize the world, and
-//! report a run summary.
+//! Engine entry point: load config and baseline, initialize the world,
+//! push anything published to the exchange, and report a run summary.
+//!
+//! Publishing is on when `FWM_EXCHANGE_INGEST_URL` is set (see
+//! [`engine::publish`]).
 //!
 //! Usage: `engine [CONFIG]` (default: `$FWM_CONFIG`, then
 //! `config/world.toml`).
@@ -8,6 +11,7 @@ use anyhow::{Context, Result};
 use engine::baseline::Baseline;
 use engine::config::WorldConfig;
 use engine::newsroom::Newsroom;
+use engine::publish::{Publisher, PublisherConfig};
 use engine::world::{World, calibration_summary};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -30,6 +34,11 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| PathBuf::from("config/world.toml"));
     let cfg = WorldConfig::load(&config_path)
         .with_context(|| format!("loading {}", config_path.display()))?;
+    // Fail fast on a half-configured publisher, before the slow loads.
+    let publisher = PublisherConfig::from_env()
+        .context("publisher configuration")?
+        .map(Publisher::new);
+    info!(enabled = publisher.is_some(), "exchange publishing");
 
     // Templates first: a broken corpus should fail before the slow loads.
     let newsroom = Newsroom::load(&cfg.templates_dir)
@@ -75,5 +84,15 @@ fn main() -> Result<()> {
         elapsed_ms = started.elapsed().as_millis() as u64,
         "world initialized"
     );
+    if let Some(mut publisher) = publisher {
+        let sent = publisher
+            .publish(&world, state.now)
+            .context("publishing to the exchange")?;
+        info!(
+            documents = sent,
+            batch = publisher.acknowledged(),
+            "published"
+        );
+    }
     Ok(())
 }

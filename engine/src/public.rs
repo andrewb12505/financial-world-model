@@ -29,6 +29,8 @@
 //!   and carry no internal ids (`corp_id`, `ticker_id`, `event_id`).
 //! - Every projection takes `as_of` and withholds anything stamped later.
 //! - The receiving side rejects unknown fields (`deny_unknown_fields`).
+//! - Documents leave in signed [`DocumentBatch`]es pushed by
+//!   [`crate::publish`]; the engine opens no inbound port.
 
 use crate::baseline::BaselineSeries;
 use crate::clock::SimTime;
@@ -50,7 +52,13 @@ macro_rules! publishable {
     };
 }
 
-publishable!(MarketSnapshot, Quote, PublicBar, PublishedDocument);
+publishable!(
+    MarketSnapshot,
+    Quote,
+    PublicBar,
+    PublishedDocument,
+    DocumentBatch
+);
 impl<T: Publishable> sealed::Sealed for Vec<T> {}
 impl<T: Publishable> Publishable for Vec<T> {}
 
@@ -110,6 +118,19 @@ pub struct PublishedDocument {
     /// Lowercase hex SHA-256 of `html`'s UTF-8 bytes, for integrity checks
     /// and the run's hash manifest (technical_document.md §4.2, §4.3).
     pub html_sha256: String,
+}
+
+/// One push of newly visible documents to the exchange
+/// ([`crate::publish`]). `sequence` starts at 1 and rises by one per
+/// delivered batch; a batch that failed is re-sent unchanged under the same
+/// sequence, so the receiver can treat a repeat as a duplicate.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentBatch {
+    pub sequence: u64,
+    /// Every document in the batch was published at or before this time.
+    pub as_of: SimTime,
+    pub documents: Vec<PublishedDocument>,
 }
 
 /// The quote board as of `as_of` (meant to be the world's present or a pause

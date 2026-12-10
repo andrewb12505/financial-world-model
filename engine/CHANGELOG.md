@@ -10,6 +10,14 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Push publishing (`publish`): `Publisher` sends newly visible documents
+  to the exchange as a signed `public::DocumentBatch`. It POSTs to
+  `FWM_EXCHANGE_INGEST_URL` with a bearer token and an HMAC-SHA256
+  signature of the raw body. Sequences start at 1, an unacknowledged batch
+  is re-sent unchanged, and transient failures are retried with backoff.
+  Secrets come from env or docker-secret files and are never logged.
+  Publishing is off without an endpoint. Wired into the engine binary and
+  the `starter_events` example. The engine still opens no inbound port.
 - Page URLs (technical_document.md §3.4): every published page has one URL
   on its authoring entity's host: a fixed host per outlet and government
   body (`.example`, `.gov.example`), and one per company investor-relations
