@@ -1,0 +1,14 @@
+# Engine lint policy (enforced in CI via `cargo clippy -- -D warnings`).
+#
+# Determinism guards (src/rng.rs module docs): every random value must come
+# from rng::SeedTree, and simulation state must iterate in a fixed order.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "iteration order is randomized per process; use BTreeMap (determinism)" },
+    { path = "std::collections::HashSet", reason = "iteration order is randomized per process; use BTreeSet (determinism)" },
+    { path = "rand::rngs::SysRng", reason = "OS entropy is unseeded; draw from rng::SeedTree" },
+    { path = "rand::rngs::StdRng", reason = "ad-hoc generators bypass the master seed; draw from rng::SeedTree" },
+]
+disallowed-methods = [
+    { path = "rand::make_rng", reason = "seeds from OS entropy; draw from rng::SeedTree" },
+    { path = "std::time::SystemTime::now", reason = "wall-clock time must not influence the simulation; use clock::SimTime" },
+]
