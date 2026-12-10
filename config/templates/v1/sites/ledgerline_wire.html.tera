@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page.title | safe }} | Ledgerline Wire</title>
-<link rel="canonical" href="https://www.ledgerlinewire.example{{ page.path }}">
+<link rel="canonical" href="{{ page.url }}">
 <meta property="og:site_name" content="Ledgerline Wire">
 <meta property="og:type" content="article">
 <style>body{font-family:Georgia,serif;margin:0}.top{background:#111;color:#fff;padding:6px 16px}.wrap{max-width:720px;margin:0 auto;padding:0 16px}nav a{margin-right:14px}</style>

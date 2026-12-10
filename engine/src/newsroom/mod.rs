@@ -93,7 +93,7 @@ use crate::rng::{SimRng, StreamDomain};
 use crate::world::{World, WorldState};
 use rand::RngExt;
 use serde::Serialize;
-use sites::{Fluff, OUTLETS, Outlet};
+use sites::{Fluff, Host, OUTLETS, Outlet};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -113,26 +113,64 @@ pub struct Official {
     pub name: &'static str,
     /// Site template stem under `sites/`.
     pub site: &'static str,
+    /// The issuer's host (per company or pollster where it varies).
+    pub host: Host,
 }
 
 /// The primary sources of `kind`, in publication order.
 pub fn officials(kind: EventKind) -> &'static [Official] {
     use MediaChannel::{CorporatePR, OfficialFiling};
-    const fn o(channel: MediaChannel, name: &'static str, site: &'static str) -> Official {
+    const fn o(
+        channel: MediaChannel,
+        name: &'static str,
+        site: &'static str,
+        host: Host,
+    ) -> Official {
         Official {
             channel,
             name,
             site,
+            host,
         }
     }
+    // Each company's investor-relations site, and each pollster, has its
+    // own host; government bodies have one each.
+    const IR: Host = Host::PerEntity {
+        prefix: "investors.",
+        suffix: ".example",
+    };
+    const POLLSTER: Host = Host::PerEntity {
+        prefix: "",
+        suffix: ".example",
+    };
     const EARNINGS: [Official; 2] = [
-        o(CorporatePR, "press_release", "investor_relations"),
-        o(OfficialFiling, "form_10q", "securities_registry"),
+        o(CorporatePR, "press_release", "investor_relations", IR),
+        o(
+            OfficialFiling,
+            "form_10q",
+            "securities_registry",
+            Host::Fixed("nsds.smc.gov.example"),
+        ),
     ];
-    const TAX: [Official; 1] = [o(OfficialFiling, "public_law", "legislative_record")];
-    const CONTRACT: [Official; 1] = [o(OfficialFiling, "award_notice", "procurement_awards")];
-    const POLL: [Official; 1] = [o(OfficialFiling, "topline", "pollster")];
-    const SECTOR: [Official; 1] = [o(OfficialFiling, "data_release", "industry_statistics")];
+    const TAX: [Official; 1] = [o(
+        OfficialFiling,
+        "public_law",
+        "legislative_record",
+        Host::Fixed("legrecord.gov.example"),
+    )];
+    const CONTRACT: [Official; 1] = [o(
+        OfficialFiling,
+        "award_notice",
+        "procurement_awards",
+        Host::Fixed("procurement.gov.example"),
+    )];
+    const POLL: [Official; 1] = [o(OfficialFiling, "topline", "pollster", POLLSTER)];
+    const SECTOR: [Official; 1] = [o(
+        OfficialFiling,
+        "data_release",
+        "industry_statistics",
+        Host::Fixed("bis.gov.example"),
+    )];
     match kind {
         EventKind::EarningsReport => &EARNINGS,
         EventKind::CorporateTaxChange => &TAX,
@@ -188,6 +226,8 @@ pub enum NewsroomError {
     NoVariants(String),
     #[error("template {0} rendered no <h1> headline")]
     NoHeadline(String),
+    #[error("site {0} has no host for this event")]
+    NoHost(&'static str),
     #[error("event at {at} precedes the world clock ({now})")]
     Backdated { at: SimTime, now: SimTime },
     #[error("no {0:?} event is possible in the current state")]
@@ -344,6 +384,7 @@ impl Newsroom {
                 bias_axis: 0.0,
                 subjects: plan.subjects.clone(),
                 outlet: doc.site.to_owned(),
+                url: doc.url,
                 html: doc.html,
                 published_at: doc.published_at,
             });
@@ -366,14 +407,20 @@ impl Newsroom {
         let story = story.ok_or(NewsroomError::NotApplicable(kind))?;
         let mut specs: Vec<Spec> = officials(kind)
             .iter()
-            .map(|o| Spec {
-                channel: o.channel,
-                body: body_template(o.channel, kind, o.name),
-                site: o.site,
-                outlet: None,
-                published_at: at,
+            .map(|o| {
+                Ok(Spec {
+                    channel: o.channel,
+                    body: body_template(o.channel, kind, o.name),
+                    site: o.site,
+                    host: o
+                        .host
+                        .resolve(story.host_entity.as_deref())
+                        .ok_or(NewsroomError::NoHost(o.site))?,
+                    outlet: None,
+                    published_at: at,
+                })
             })
-            .collect();
+            .collect::<Result<_, NewsroomError>>()?;
 
         let (lo, hi) = coverage(kind);
         let n = rng.random_range(lo..=hi).min(OUTLETS.len());
@@ -387,6 +434,7 @@ impl Newsroom {
                 channel: MediaChannel::WireJournalism,
                 body,
                 site: outlet.slug,
+                host: outlet.host.to_owned(),
                 outlet: Some(outlet),
                 published_at,
             });
@@ -395,10 +443,11 @@ impl Newsroom {
         specs.extend(stories);
 
         let event = format::dateline(at);
-        let docs = specs
-            .into_iter()
-            .map(|spec| self.render(world, event_id, &event, &story.facts, spec, rng))
-            .collect::<Result<_, _>>()?;
+        let mut docs: Vec<Doc> = Vec::with_capacity(specs.len());
+        for spec in specs {
+            let doc = self.render(world, event_id, &event, &story.facts, spec, &docs, rng)?;
+            docs.push(doc);
+        }
         Ok((story.plan, docs))
     }
 
@@ -434,7 +483,9 @@ impl Newsroom {
         }
     }
 
-    /// Render one document: body, then its site around it.
+    /// Render one document: body, then its site around it. `batch` holds
+    /// the documents already rendered for this event, whose URLs are taken.
+    #[allow(clippy::too_many_arguments)]
     fn render<F: Serialize>(
         &self,
         world: &World,
@@ -442,6 +493,7 @@ impl Newsroom {
         event: &format::Dateline,
         facts: &F,
         spec: Spec,
+        batch: &[Doc],
         rng: &mut SimRng,
     ) -> Result<Doc, NewsroomError> {
         let published = format::dateline(spec.published_at);
@@ -465,7 +517,16 @@ impl Newsroom {
                 _ => "documents",
             },
         };
-        let path = sites::article_path(section, &published.path, &title);
+        let origin = format!("https://{}", spec.host);
+        let path = sites::unique_path(
+            &sites::article_path(section, &published.path, &title),
+            |p| {
+                let url = format!("{origin}{p}");
+                world.state().media.iter().any(|m| m.url == url)
+                    || batch.iter().any(|d| d.url == url)
+            },
+        );
+        let url = format!("{origin}{path}");
         let fluff = spec.outlet.map(|o| {
             sites::fluff(
                 rng,
@@ -485,6 +546,8 @@ impl Newsroom {
                     body,
                     published: &published,
                     path,
+                    url: url.clone(),
+                    host: spec.host.clone(),
                 },
                 story: facts,
                 fluff,
@@ -496,6 +559,7 @@ impl Newsroom {
             template_id: spec.body,
             site: spec.site,
             published_at: spec.published_at,
+            url,
             html,
         })
     }
@@ -506,6 +570,8 @@ struct Spec {
     channel: MediaChannel,
     body: TemplateId,
     site: &'static str,
+    /// Resolved host name.
+    host: String,
     outlet: Option<&'static Outlet>,
     published_at: SimTime,
 }
@@ -516,6 +582,7 @@ struct Doc {
     template_id: TemplateId,
     site: &'static str,
     published_at: SimTime,
+    url: String,
     html: String,
 }
 
@@ -549,12 +616,19 @@ struct PageInfo<'a> {
     /// The rendered body (print with `| safe`).
     body: String,
     published: &'a format::Dateline,
+    /// Path on the site's host, unique there.
     path: String,
+    /// `https://{host}{path}`: the page's one URL.
+    url: String,
+    host: String,
 }
 
 /// A drafted event: what it does, and the facts its documents report.
 pub(crate) struct Story<F> {
     plan: Plan,
+    /// The authoring entity for per-entity hosts (a company's symbol, a
+    /// pollster's name); `None` when every source has a fixed host.
+    host_entity: Option<String>,
     facts: F,
 }
 

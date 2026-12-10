@@ -10,6 +10,25 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Push publishing (`publish`): `Publisher` sends newly visible documents
+  to the exchange as a signed `public::DocumentBatch`. It POSTs to
+  `FWM_EXCHANGE_INGEST_URL` with a bearer token and an HMAC-SHA256
+  signature of the raw body. Sequences start at 1, an unacknowledged batch
+  is re-sent unchanged, and transient failures are retried with backoff.
+  Secrets come from env or docker-secret files and are never logged.
+  Publishing is off without an endpoint. Wired into the engine binary and
+  the `starter_events` example. The engine still opens no inbound port.
+  Plain HTTP only: `ureq` is built without default features (no TLS, no
+  gzip), since the stack talks over its internal compose network. The
+  TLS-only license allowances (ISC, MIT-0, CDLA-Permissive-2.0) are gone
+  from `deny.toml`.
+- Page URLs (technical_document.md §3.4): every published page has one URL
+  on its authoring entity's host: a fixed host per outlet and government
+  body (`.example`, `.gov.example`), and one per company investor-relations
+  site and per pollster. Paths stay unique per host (`-2`, `-3`, …), site
+  templates render their canonical link from it, and `MediaItem` and
+  `public::PublishedDocument` carry it. `PublishedDocument` also carries
+  `html_sha256`.
 - Starter events (`newsroom`, `events::EventKind`): earnings report,
   corporate tax change, government contract award, poll release and sector
   demand shift. Each is drawn from hidden state on its own

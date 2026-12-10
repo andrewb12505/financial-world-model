@@ -876,6 +876,78 @@ fn outlet_pages_carry_inert_htmx_placeholders() {
 }
 
 #[test]
+fn every_page_has_one_url_on_its_authors_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = busy_world(17, dir.path());
+    let media = &w.state().media;
+    let host = |url: &str| {
+        url["https://".len()..]
+            .split('/')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for m in media {
+        assert!(m.url.starts_with("https://"), "{}", m.url);
+        assert!(seen.insert(m.url.clone()), "duplicate URL {}", m.url);
+        assert!(
+            m.html
+                .contains(&format!("<link rel=\"canonical\" href=\"{}\">", m.url)),
+            "canonical of {} is not its URL",
+            m.url
+        );
+        let h = host(&m.url);
+        match OUTLETS.iter().find(|o| o.slug == m.outlet) {
+            Some(o) => assert_eq!(h, o.host),
+            None => match m.outlet.as_str() {
+                "investor_relations" => {
+                    assert!(
+                        h.starts_with("investors.") && h.ends_with(".example"),
+                        "{h}"
+                    )
+                }
+                "pollster" => {
+                    assert!(h.ends_with(".example") && !h.ends_with(".gov.example"));
+                    assert!(m.html.contains(&format!("press@{h}")), "{h}");
+                }
+                _ => assert!(h.ends_with(".gov.example"), "{} on {h}", m.outlet),
+            },
+        }
+        // Rail links are paths on the outlet's own host, and every news
+        // link among them resolves to a published page.
+        for (i, _) in m.html.match_indices("<a href=\"/news/") {
+            let href = &m.html[i + 9..];
+            let href = &href[..href.find('"').unwrap()];
+            let target = format!("https://{h}{href}");
+            assert!(media.iter().any(|o| o.url == target), "{target} is dead");
+        }
+    }
+    // One host per authoring entity: all of a company's IR pages share one
+    // host, and no two companies share a host.
+    let mut ir: std::collections::BTreeMap<_, std::collections::BTreeSet<String>> =
+        Default::default();
+    for m in media.iter().filter(|m| m.outlet == "investor_relations") {
+        ir.entry(m.subjects[0]).or_default().insert(host(&m.url));
+    }
+    assert!(ir.len() > 1, "need several companies, got {}", ir.len());
+    let hosts: std::collections::BTreeSet<&String> = ir
+        .values()
+        .inspect(|h| assert_eq!(h.len(), 1, "{h:?}"))
+        .flatten()
+        .collect();
+    assert_eq!(hosts.len(), ir.len());
+}
+
+#[test]
+fn colliding_paths_get_a_numeric_suffix() {
+    use engine::newsroom::sites::unique_path;
+    let taken = ["/news/a", "/news/a-2"];
+    assert_eq!(unique_path("/news/b", |p| taken.contains(&p)), "/news/b");
+    assert_eq!(unique_path("/news/a", |p| taken.contains(&p)), "/news/a-3");
+}
+
+#[test]
 fn clutter_links_only_to_earlier_articles_of_the_same_outlet() {
     let dir = tempfile::tempdir().unwrap();
     let w = busy_world(12, dir.path());

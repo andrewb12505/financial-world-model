@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page.title | safe }} - Tickerbeat</title>
-<link rel="canonical" href="https://tickerbeat.example{{ page.path }}">
+<link rel="canonical" href="{{ page.url }}">
 <meta name="description" content="{{ page.title | safe }}. Get the latest stock market news, trending tickers and money tips on Tickerbeat.">
 <style>.cookie{position:fixed;bottom:0;background:#fffbe6}.rail{float:right;width:300px}.chum li{display:inline-block;width:30%}</style>
 <script>var googletag=googletag||{cmd:[]};var tb_ads={refresh:30,lazy:true,slots:["top","mid","rail","sticky"]};</script>

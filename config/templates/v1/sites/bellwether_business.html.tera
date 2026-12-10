@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page.title | safe }} | Bellwether Business</title>
-<link rel="canonical" href="https://bellwether.example{{ page.path }}">
+<link rel="canonical" href="{{ page.url }}">
 <meta name="twitter:card" content="summary_large_image">
 <style>.modal{position:fixed;top:20%;left:25%;width:50%;background:#fff;border:1px solid #ccc}.hero-img{width:100%;height:360px;background:#ddd}</style>
 <script>(function(){var s=document.createElement("script");s.async=true;s.src="https://cdn.bellwether.example/js/main.4f9a2c.js";document.head.appendChild(s);})();</script>

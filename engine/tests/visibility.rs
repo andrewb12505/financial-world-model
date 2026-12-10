@@ -32,7 +32,14 @@ const MARKET_KEYS: &[&str] = &[
     "close",
     "volume",
 ];
-const DOCUMENT_KEYS: &[&str] = &["document_id", "channel", "published_at", "html"];
+const DOCUMENT_KEYS: &[&str] = &[
+    "document_id",
+    "url",
+    "channel",
+    "published_at",
+    "html",
+    "html_sha256",
+];
 
 fn keys(v: &Value, out: &mut BTreeSet<String>) {
     match v {
@@ -67,6 +74,7 @@ fn media(id: u64, at: SimTime) -> MediaItem {
         bias_axis: 0.8,
         subjects: vec![CorpId(1)],
         outlet: "forum".into(),
+        url: format!("https://forum.example/t/{id}"),
         html: "<article><h1>BBB insiders loading up?</h1><p>Sources say...</p></article>".into(),
         published_at: at,
     }

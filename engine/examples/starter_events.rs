@@ -22,6 +22,7 @@ use engine::baseline::Baseline;
 use engine::config::WorldConfig;
 use engine::events::EventKind;
 use engine::newsroom::Newsroom;
+use engine::publish::{Publisher, PublisherConfig};
 use engine::world::World;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -56,6 +57,13 @@ fn main() -> Result<()> {
         }
     }
 
+    // Planned layout (future work, not built yet): every run writes its
+    // artifacts to its own directory keyed by seed and config hash,
+    // runs/<seed>-<config hash>/run_<n>/, one run_<n> per repeat of the
+    // same setup, so runs are identifiable without clearing old output. The
+    // benchmark checks that the engine artifacts of a setup's runs are
+    // identical (technical_document.md §9). Until then this example
+    // overwrites one directory per seed.
     let out = root
         .join("runs/starter-events")
         .join(format!("seed-{}", cfg.seed.0));
@@ -81,7 +89,7 @@ fn main() -> Result<()> {
             std::fs::write(out.join(&file), &m.html)?;
             files.push(serde_json::json!({
                 "file": file, "media_id": m.media_id, "channel": m.channel,
-                "outlet": m.outlet, "template_id": m.template_id,
+                "outlet": m.outlet, "url": m.url, "template_id": m.template_id,
                 "epistemic_label": m.epistemic_label, "bias_axis": m.bias_axis,
                 "subjects": m.subjects, "published_at": m.published_at,
             }));
@@ -89,6 +97,17 @@ fn main() -> Result<()> {
         log.push(serde_json::json!({ "event": e, "media": files }));
     }
     std::fs::write(out.join("events.json"), serde_json::to_string_pretty(&log)?)?;
+    // Optionally push the pages to an exchange (FWM_EXCHANGE_INGEST_URL).
+    if let Some(publish) = PublisherConfig::from_env()? {
+        let as_of = s
+            .media
+            .iter()
+            .map(|m| m.published_at)
+            .max()
+            .unwrap_or(s.now);
+        let sent = Publisher::new(publish).publish(&world, as_of)?;
+        println!("pushed {sent} documents to the exchange");
+    }
     println!(
         "{} pages -> {}\nworld fingerprint {}",
         s.media.len(),

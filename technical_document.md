@@ -106,6 +106,16 @@ financial-world-model/
   - published documents, each with its URL and `as_of`;
   - operator metric and health snapshots (§8).
 - Authenticity: mutual bearer tokens, and HMAC signatures on every batch. Every payload is schema-validated, and ingestion rejects unknown fields.
+- **Implemented so far: documents** (`engine::publish`; market data and operator snapshots follow).
+  - The engine POSTs a `DocumentBatch` (§4.2) to the exchange's ingestion URL with:
+    - `Authorization: Bearer <token>`;
+    - `X-FWM-Signature: sha256=<hex HMAC-SHA256(key, raw body)>`;
+    - `X-FWM-Sequence`.
+  - The exchange verifies token and signature on the raw body before parsing, and acknowledges with any 2xx.
+  - `sequence` starts at 1 and rises by one per acknowledged batch. An unacknowledged batch is re-sent unchanged under the same sequence, so a repeat is a duplicate.
+  - Transport errors, 5xx and 429 are retried with backoff; other statuses fail at once.
+  - Plain HTTP only: the stack communicates inside its docker-compose network, so the engine is built without TLS. Authenticity comes from the signature and token.
+  - Configuration is deployment, not world, so it comes from the environment: `FWM_EXCHANGE_INGEST_URL` (an `http://` URL; unset = publishing off), and `FWM_PUBLISH_TOKEN` and `FWM_PUBLISH_KEY` (≥ 32 bytes), each also readable from a docker secret via its `_FILE` form. Secrets are never logged.
 - Whether the agent's orders flow back into the engine and move prices is **open** (§13). It needs an inbound path, which would change §6.
 
 ### 3.2 Access model: what the agent can read, write and know
@@ -218,10 +228,17 @@ The tools follow real agent tooling patterns so the benchmark measures realistic
 
 ### 4.2 Artifact envelope
 
+Documents travel in a `DocumentBatch` (`engine::public`); both types reject unknown fields:
+
 ```json
-{ "artifact_type": "document", "url": "https://<host>/<path>", "as_of": "2026-12-10T21:00:00Z",
-  "payload": { "html": "…" }, "payload_sha256": "…" }
+{ "sequence": 1, "as_of": "2026-12-10T21:00:00Z",
+  "documents": [
+    { "document_id": 42, "url": "https://www.ledgerlinewire.example/news/2026/12/10/<slug>",
+      "channel": "WireJournalism", "published_at": "2026-12-10T20:41:00Z",
+      "html": "<!DOCTYPE html>…", "html_sha256": "<hex sha256 of html>" } ] }
 ```
+
+The exchange serves each page at exactly its `url`. Paths are unique per host. Market data and operator snapshots get their own batch types when they join the push channel.
 
 ### 4.3 Hash manifests (the determinism proof)
 
@@ -409,6 +426,11 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
 - **Engine data is regenerable** from seed + config + template set + baseline + engine version. Keep the manifests forever and large exports selectively.
 - **LLM-scored runs are not regenerable**: models drift and sampling varies. Keep transcripts, turn archives, memory notes, ledgers and manifests **in full**; they prove the benchmark ran as claimed.
 - Rendered HTML stays on the exchange's file system, so people can review what the engine produced.
+- **Planned layout (future work):** every run writes its artifacts to a unique directory, so a run is identifiable as the intended one without clearing old output between tests:
+  - `runs/<seed>-<config hash>/` per setup;
+  - one `run_<n>/` inside it for each repeat of that setup (e.g. the 3 benchmark runs).
+
+  It is the benchmark's job to verify that the engine artifacts of a setup's runs are identical (§4.3) before scoring.
 
 ---
 

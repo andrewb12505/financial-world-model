@@ -72,20 +72,12 @@ ignore = [
 # reviewed act: when a new dependency needs a license, the check fails, the
 # license is named here, and the reason is recorded in the commit.
 #
-# Added with the dependency baseline (feat/engine-dependency-baseline), all
-# pulled in by the ureq → rustls TLS tree plus `subtle` (constant-time
-# compares, declared directly for HMAC token comparison):
-#   - ISC: aws-lc-rs, aws-lc-sys (partial), rustls-webpki, untrusted —
-#     OSI-approved, permissive, BSD-style
-#   - BSD-3-Clause: subtle — OSI-approved, permissive
-#   - MIT-0: aws-lc-sys (vendored third-party sources) — public-domain-style
-#     waiver, no conditions
-#   - CDLA-Permissive-2.0: webpki-roots — OSI-approved permissive data
-#     license; covers the bundled Mozilla root store, no attribution burden
-#     beyond the license text itself
+# Added with the dependency baseline (feat/engine-dependency-baseline):
+#   - BSD-3-Clause: subtle (constant-time compares, declared directly for
+#     HMAC token comparison) — OSI-approved, permissive
 #
 # Added with the parquet baseline reader (feat/engine-minimal-schema-seed):
-#   - Zlib: zlib-rs (via flate2, parquet's gzip codec and ureq) — OSI-approved,
+#   - Zlib: zlib-rs (via flate2, parquet's gzip codec) — OSI-approved,
 #     permissive; attribution in source distributions only
 #   - CC0-1.0: tiny-keccak (via parquet → arrow → ahash → const-random-macro,
 #     a build-time proc-macro dependency) — public-domain dedication, no
@@ -94,14 +86,14 @@ ignore = [
 # Removed: "Apache-2.0 WITH LLVM-exception" — no crate in the expanded tree
 # declares it anymore (cargo-deny flagged it as license-not-encountered, and
 # this policy does not keep unused allowances).
+# Removed with plain-HTTP ureq (feat/document-endpoints): "ISC", "MIT-0" and
+# "CDLA-Permissive-2.0" came only from the TLS tree (rustls, aws-lc,
+# webpki-roots), which the engine no longer builds.
 allow = [
     "MIT",
     "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
-    "ISC",
-    "MIT-0",
-    "CDLA-Permissive-2.0",
     "Unicode-3.0",
     "Zlib",
     "CC0-1.0",
