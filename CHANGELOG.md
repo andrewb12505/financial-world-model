@@ -13,6 +13,8 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- engine: drops the unused `subtle` dependency and updates the
+  `prometheus` note to the push-only metrics design (§8).
 - engine: the clock moves. The engine advances `[run] ticks` simulated
   hours (copy-forward state for now), records a tick hash chain, and
   publishes to the exchange tick by tick.

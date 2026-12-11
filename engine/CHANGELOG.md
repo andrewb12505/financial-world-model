@@ -144,3 +144,11 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 - `serde_json` built with `float_roundtrip` so published floats parse back
   bit-exactly.
+
+### Removed
+
+- `subtle` dependency. The engine is publish-only: it signs batches and
+  never verifies a received secret, so it needs no constant-time compare
+  (the exchange does the verifying). The BSD-3-Clause license allowance in
+  `deny.toml` stays, now justified by parquet's compression codecs.
+
