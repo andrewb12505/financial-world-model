@@ -71,9 +71,37 @@ Docker) is done on **Linux or macOS**. Windows is out of scope: some tests
 assume a Unix environment (for example, the engine's publisher tests draw
 random keys from `/dev/urandom`). On Windows, use WSL 2 or the Compose stack.
 
+If you still work natively on Windows, two things can trip you up:
+
+- **Line endings.** The repository's `.gitattributes` checks text files out
+  with LF endings on every platform. The engine hashes template and config
+  bytes, so CRLF endings break the golden determinism tests. If you cloned
+  before `.gitattributes` existed, refresh your checkout once (with no
+  uncommitted work): `git rm -r --cached . && git reset --hard`.
+- **`python` opens the Microsoft Store.** Windows ships "app execution
+  aliases" named `python` and `python3` that open the Store instead of
+  running Python. uv does not need them (`uv run python` always works), but
+  if you want a plain `python` command, turn the aliases off. See
+  [Why does running python.exe open the Microsoft Store?](https://learn.microsoft.com/en-us/windows/dev-environment/python#frequently-asked-questions)
+  in the Microsoft documentation. If you install a system Python, match the
+  project's pinned version (3.12).
+
 ### Engine — Rust
 
-Prerequisites: a stable Rust toolchain (`cargo`, `rustfmt`, `clippy`).
+Prerequisites: [rustup](https://rustup.rs). The exact toolchain (with
+`rustfmt` and `clippy`) is pinned in `engine/rust-toolchain.toml`, and
+rustup installs it the first time you run `cargo` in `engine/`.
+
+The dependency checks use two cargo tools that are **not** part of the
+default Rust install. Install them once:
+
+```bash
+cargo install --locked cargo-audit cargo-deny
+```
+
+`cargo audit` checks dependencies for known vulnerabilities. `cargo deny
+check` enforces the license and source policy in `engine/deny.toml`; CI
+runs it on every push.
 
 ```bash
 cd engine && cargo build && cargo test
