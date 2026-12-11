@@ -22,7 +22,7 @@ Three services and two Python projects. The services run together under Docker C
   - the operator-only view of engine metrics (§8).
 
   It is the **only** service with a published port.
-- **PostgreSQL**: the exchange's database. Internal network only. The engine never touches it, because determinism must never depend on a database.
+- **SQLite**: the exchange's database, embedded in the exchange as a single file. There is no separate database service or port. The engine never touches it, because determinism must never depend on a database.
 - **Harness** (Python): runs the agent loop during a run (prompt, tools, memory notes, turn archive) and writes its own artifacts. It talks only to the exchange's agent-facing API, never to the engine. It does no scoring.
 - **Benchmark** (Python, `benchmark/`): a separate project that runs **after** the engine, exchange and harness cycle is complete and every subproject's artifacts have been created and hashed. It:
   - holds the benchmark's official versioned configs (golden prompt, golden config);
@@ -33,8 +33,8 @@ The boundary is the observability contract (§4.1: the engine publishes only the
 
 ```
                      ┌──────────────────────────────────────────────────┐
-  agent tools ──────▶│ EXCHANGE (TypeScript · Fastify)                  │──▶ POSTGRES
-   fetch / search /  │  agent API: public market data · own portfolio   │    (internal)
+  agent tools ──────▶│ EXCHANGE (TypeScript · Fastify)                  │──▶ SQLITE
+   fetch / search /  │  agent API: public market data · own portfolio   │    (embedded file)
    REST (harness)    │  mock web: *.example / *.gov.example hosting,    │
                      │    search JSON, 404/410/429/403 pages            │
   operator ─────────▶│  operator listener: engine metrics + health      │
@@ -61,7 +61,7 @@ financial-world-model/
 │   ├── technical.md          # this document (how it is built)
 │   ├── simulation-math.md    # living reference for the engine's equations
 │   └── political-content.md  # direction: election window, parties, transcripts, naming/bias rules
-├── docker-compose.yml        # default stack: engine + exchange + postgres
+├── docker-compose.yml        # default stack: engine + exchange (embedded SQLite)
 ├── config/
 │   ├── world.toml            # world setup: seed, scale, corp band
 │   ├── model.toml            # the run's model + benchmark-run settings (§3.3)
@@ -86,7 +86,7 @@ financial-world-model/
 | Engine templating | **Tera** | Jinja-style syntax; deterministic rendering; no LLM calls in the hot path. Autoescaping is mandatory (template names end in `.html`); undefined variables are errors |
 | Exchange | **TypeScript + Fastify** | Lightweight; JSON-schema validation per route; auto-generated OpenAPI |
 | Exchange HTML | **Rendered by the exchange in TypeScript** | Search results page, index pages if rendered there, 404/410/5xx and 403/429 block pages. The templating library is open (§13) |
-| Database | **PostgreSQL** (exchange only) | The exchange's database is the public record |
+| Database | **SQLite** (exchange only, embedded) | The exchange's database is the public record; a single file in the exchange needs no extra service |
 | Observability | **Prometheus + Grafana** (optional compose profile) | Fed by the exchange's operator listener (§8) |
 | Harness | **Python** (uv) | LLM tooling is Python-first |
 | Benchmark | **Python**, separate project | Scoring runs offline on finished, hashed archives, independent of the stack that produced them |
@@ -453,7 +453,7 @@ Migrations are append-only; an applied migration is never edited, and a dead fie
   - audits;
   - secret scanning and dependency review.
 - **On tag:** build and push images to GHCR with pinned digests.
-- **Compose:** the default stack is engine + exchange + postgres. The `observability` profile adds Prometheus and Grafana.
+- **Compose:** the default stack is engine + exchange; the exchange embeds its SQLite database. The `observability` profile adds Prometheus and Grafana.
 
 ### 10.1 Changelogs and versions
 
