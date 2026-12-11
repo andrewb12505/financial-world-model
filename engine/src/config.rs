@@ -37,7 +37,7 @@ pub enum ConfigError {
 #[serde(deny_unknown_fields)]
 pub struct WorldConfig {
     /// Human label for this configuration, the file's first key
-    /// (technical_document.md §3.3). Bumped with every change to the file;
+    /// (docs/technical.md §3.3). Bumped with every change to the file;
     /// recorded next to the config hash.
     pub config_version: String,
     /// The master seed. Same seed + same config + same baseline = same world.
@@ -78,7 +78,7 @@ pub struct RunParams {
 
 impl RunParams {
     /// Upper bound on `ticks`: a little over ten simulated years of hours,
-    /// the long-run length (technical_document.md §11.2).
+    /// the long-run length (docs/technical.md §11.2).
     pub const MAX_TICKS: u32 = 100_000;
 }
 

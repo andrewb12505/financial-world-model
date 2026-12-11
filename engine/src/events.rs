@@ -235,7 +235,7 @@ pub struct MediaItem {
     /// `securities_registry`). Internal; the page itself shows its site.
     pub outlet: String,
     /// The page's one URL, `https://{host}{path}`: the authoring site's
-    /// host (technical_document.md §3.4) and a path unique on it. Public.
+    /// host (docs/technical.md §3.4) and a path unique on it. Public.
     pub url: String,
     /// The rendered HTML page, headline and body included. Public.
     pub html: String,

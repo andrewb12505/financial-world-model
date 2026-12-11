@@ -50,7 +50,7 @@ fn main() -> Result<()> {
     // runs/<seed>-<config hash>/run_<n>/, one run_<n> per repeat of the
     // same setup, so runs are identifiable without clearing old output. The
     // benchmark checks that the engine artifacts of a setup's runs are
-    // identical (technical_document.md §9). Until then this example
+    // identical (docs/technical.md §9). Until then this example
     // overwrites one directory per seed.
     let out = root
         .join("runs/starter-events")

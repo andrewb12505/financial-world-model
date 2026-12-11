@@ -1,6 +1,6 @@
 # Technical Document — Financial World Model
 
-**Purpose:** how the system is built and operated: stack, boundaries, the agent's view of the world, data contracts, security, testing, run plan and scoring. What the simulated world contains (tiers, entities, mechanics) belongs to the design doc, `financial_world_model.md`. Until that document is rewritten, its working notes are in `schema.txt`. Bare references such as "design §2.5" point to the design doc.
+**Purpose:** how the system is built and operated: stack, boundaries, the agent's view of the world, data contracts, security, testing, run plan and scoring. Bare section references (`§4.1`) point into this document.
 
 **Status:** v2. This is a full rewrite of the v1 draft, which was removed with the engine reset. The section numbers stay the same as v1, so existing references (`§1`, `§3`, `§4.1`, `§4.3`, `§6`, `§9`, `§10`, `§11`, `§12`, `§13`) still resolve. New material sits in subsections. A decision only goes into this document once it is settled; open items are listed in §13. Expect large rewrites whenever the project hits a hard block or a better idea.
 
@@ -29,7 +29,7 @@ Three services and two Python projects. The services run together under Docker C
   - owns reading every artifact it needs from the run archive, verifying them against the manifest first;
   - owns the scoring math and the results (scorecards).
 
-The boundary is the design's observability contract (design §2.5) made structural: **test validity and security are the same wall.** The engine publishes only public information. The exchange cannot leak what it never receives. The agent cannot reach the engine or any operator route (§3.2, §6).
+The boundary is the observability contract (§4.1: the engine publishes only the whitelisted feed) made structural: **test validity and security are the same wall.** The engine publishes only public information. The exchange cannot leak what it never receives. The agent cannot reach the engine or any operator route (§3.2, §6).
 
 ```
                      ┌──────────────────────────────────────────────────┐
@@ -57,8 +57,8 @@ The boundary is the design's observability contract (design §2.5) made structur
 ```
 financial-world-model/
 ├── README.md                 # quickstart, security notes, generated leaderboard
-├── financial_world_model.md  # design doc (what the world is), being rewritten
-├── technical_document.md     # this document (how it is built)
+├── docs/
+│   └── technical.md          # this document (how it is built)
 ├── docker-compose.yml        # default stack: engine + exchange + postgres
 ├── config/
 │   ├── world.toml            # world setup: seed, scale, corp band
@@ -357,7 +357,7 @@ This is a private simulator, but security is first-class: process parity with re
 - JSON-schema validation on every route; parameterized SQL only; autoescaping on.
 - Simulated artifacts are a real stored-XSS surface. They are never interpolated into the exchange's own pages: listings escape every field, and an artifact is only ever served as a standalone document under a sandboxing CSP (opaque origin, no scripts, no network loads).
 - Secrets come from the environment or docker-secrets and are never logged. The exchange binds to localhost by default.
-- **Error responses respect design §2.5:** no stack trace or debug output may reveal internal state. A leak there is both a test-validity violation and a security bug.
+- **Error responses respect the observability contract (§4.1):** no stack trace or debug output may reveal internal state. A leak there is both a test-validity violation and a security bug.
 
 **Supply chain:** committed lockfiles; `cargo audit`, `cargo deny` and `npm audit`; `ignore-scripts=true`; secret scanning and push protection; dependency review; GHCR image scanning.
 
@@ -571,7 +571,6 @@ The columns are fixed at spec freeze. They will include:
 | Values: redirect hop cap (suggested 5), per-fetch content cap, minimum context length, failed-turn retry count | Open |
 | Exchange HTML templating library | Open; new dependency, discuss first (§2) |
 | Local LLM runtime | Open; harness-side |
-| Design doc rewrite (`financial_world_model.md`) | Pending; working notes in `schema.txt` |
 | Engine election calendar (§7.4): real dates, 4-year presidency, whole Congress re-voted every 2 years, inauguration and seating dates | To implement |
 | Synthetic tickers and names over the baseline (§5.3) | Approved; to implement. Baseline numbers stay untouched |
 | Mock web, in order: htmx placeholders, dead-link pool, URL space, exchange hosting + fetch tool, error pages, front/section/author pages, search endpoint + tool, rate limits/robots/challenges/paywalls/timeouts, fetch/search logging | Accepted future work (§3.4, §3.5) |

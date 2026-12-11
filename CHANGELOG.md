@@ -16,6 +16,10 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 - engine: the clock moves. The engine advances `[run] ticks` simulated
   hours (copy-forward state for now), records a tick hash chain, and
   publishes to the exchange tick by tick.
+- docs: the technical document moves to `docs/technical.md`; every
+  reference across the repo points there. References to the retired design
+  doc (`financial_world_model.md`) are removed, and its `design §` cross-
+  references now point to the matching technical-doc sections (§4.1, §7.1).
 - stack: first runnable Docker Compose stack (`docker-compose.yml`):
   engine and exchange images, an internal-only network between them,
   publish token and key as docker secrets, and the exchange admin page on

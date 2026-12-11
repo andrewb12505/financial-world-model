@@ -15,7 +15,7 @@ license = "MIT"
 #                                snapshots, run archives); replaces bincode
 #                                (3.0.0 is a tombstone release)
 #   rand / rand_chacha / rand_distr — single seeded RNG stream per world
-#                                seed (design §1.14.9); no unseeded RNG
+#                                seed (docs/technical.md §7.1); no unseeded RNG
 #   tera                       — artifact templating (§2, §5), autoescaping ON
 #   sha2 / hmac / subtle       — SHA-256 manifests + HMAC-signed artifacts
 #                                (§3.1, §4.3); constant-time compares
@@ -30,7 +30,7 @@ license = "MIT"
 # Dev tooling: proptest (determinism properties), criterion (soak-ladder
 # benchmarks), insta (artifact snapshot tests), tempfile (scratch dirs).
 #
-# CI enforces `cargo fmt` and `cargo clippy -- -D warnings` (technical_document.md §10).
+# CI enforces `cargo fmt` and `cargo clippy -- -D warnings` (docs/technical.md §10).
 
 [dependencies]
 anyhow = "1.0.105"

@@ -1,5 +1,5 @@
 /**
- * Engine → exchange ingestion (technical_document.md §3.1, §4.2).
+ * Engine → exchange ingestion (docs/technical.md §3.1, §4.2).
  *
  * Its own listener, reachable only on the compose stack's internal network;
  * never published to the host and never part of the agent's API. The engine
@@ -52,7 +52,7 @@ const documentSchema = {
   required: ['document_id', 'url', 'channel', 'published_at', 'html', 'html_sha256'],
   properties: {
     document_id: { type: 'integer', minimum: 0 },
-    // Reserved names only (technical_document.md §3.4).
+    // Reserved names only (docs/technical.md §3.4).
     url: {
       type: 'string',
       maxLength: 2048,

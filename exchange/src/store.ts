@@ -3,7 +3,7 @@
  *
  * Early variant: held in memory for the life of the process; it starts empty
  * on every exchange start. Persistent storage (and the per-run archive layout
- * of technical_document.md §9) comes later.
+ * of docs/technical.md §9) comes later.
  *
  * Batch rules (the engine's contract, `engine::publish`):
  * - batches arrive in sequence, starting at 1;

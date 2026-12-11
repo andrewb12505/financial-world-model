@@ -5,7 +5,7 @@
 *.local.md
 
 # Run artifacts are never committed — the project regenerates from seed + config
-# (technical_document.md §9).
+# (docs/technical.md §9).
 runs/
 
 # Simple Notes

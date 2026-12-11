@@ -30,7 +30,7 @@ use crate::rng::SimRng;
 use rand::RngExt;
 use serde::Serialize;
 
-/// How a site's host name is formed (technical_document.md §3.4): every
+/// How a site's host name is formed (docs/technical.md §3.4): every
 /// entity that authors documents has one consistent host, under reserved
 /// names only (`.example`, `.gov.example`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
