@@ -1,0 +1,78 @@
+# Financial World Model: the default stack (technical_document.md §1, §6).
+#
+#   docker compose up --build        # build and run; Ctrl-C to stop
+#   open http://127.0.0.1:8080/      # exchange admin (operator only)
+#
+# Secrets are docker secrets read through *_FILE variables; create them once
+# before the first start (see README.md, "Running the stack"):
+#   secrets/publish_token  bearer token the engine presents to the exchange
+#   secrets/publish_key    HMAC-SHA256 key for batch signatures (>= 32 bytes)
+#
+# Networks:
+#   internal  engine <-> exchange only; no outside access at all.
+#   operator  carries the exchange's admin port, published on the host's
+#             loopback only. The ingestion port (8081) is never published.
+#
+# The engine runs its starter events, pushes the documents and exits; the
+# exchange keeps them (in memory, until it restarts).
+
+name: financial-world-model
+
+services:
+  exchange:
+    build: ./exchange
+    environment:
+      EXCHANGE_HOST: 0.0.0.0
+      EXCHANGE_ADMIN_PORT: "8080"
+      EXCHANGE_INGEST_PORT: "8081"
+      FWM_PUBLISH_TOKEN_FILE: /run/secrets/publish_token
+      FWM_PUBLISH_KEY_FILE: /run/secrets/publish_key
+    secrets: [publish_token, publish_key]
+    networks: [internal, operator]
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:8081/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  engine:
+    build: ./engine
+    depends_on:
+      exchange:
+        condition: service_healthy
+    environment:
+      FWM_CONFIG: /config/world.toml
+      FWM_EXCHANGE_INGEST_URL: http://exchange:8081/internal/v1/batches
+      FWM_PUBLISH_TOKEN_FILE: /run/secrets/publish_token
+      FWM_PUBLISH_KEY_FILE: /run/secrets/publish_key
+    secrets: [publish_token, publish_key]
+    volumes:
+      # Config is immutable for a run: world.toml, templates, baseline.
+      - ./config:/config:ro
+    networks: [internal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+networks:
+  internal:
+    internal: true
+  operator: {}
+
+secrets:
+  publish_token:
+    file: ./secrets/publish_token
+  publish_key:
+    file: ./secrets/publish_key

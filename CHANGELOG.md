@@ -5,7 +5,7 @@ repo-level releases — the shipped component versions, breaking changes pulled
 through from the parts, and repo-level entries. Per-part detail lives in each
 component's own changelog:
 
-[engine](engine/CHANGELOG.md)
+[engine](engine/CHANGELOG.md) · [exchange](exchange/CHANGELOG.md)
 
 Changelogs are **edited directly**: each part keeps its own `CHANGELOG.md`
 (Keep a Changelog sections under `[Unreleased]`), and this root file records
@@ -13,6 +13,13 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- stack: first runnable Docker Compose stack (`docker-compose.yml`):
+  engine and exchange images, an internal-only network between them,
+  publish token and key as docker secrets, and the exchange admin page on
+  `127.0.0.1:8080`. The engine emits its starter events at startup and
+  pushes them; the exchange ingests and lists them.
+- docs: `CONTRIBUTING.md` states supported platforms: the stack runs only
+  under Docker Compose; Windows is out of scope.
 - docs: `technical_document.md` rewritten (v2, same section numbers) with
   the exchange-hosted mock web, agent tools and limits, access model,
   per-turn prompt and memory notes, operator metrics, run plan

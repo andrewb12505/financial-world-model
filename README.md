@@ -69,6 +69,24 @@ Scores measure performance inside a simulation. They are not evidence of
 real-world financial capability, and no score here should inform any decision
 with real money.
 
+## Running the stack
+
+The system runs as a Docker Compose stack only (see
+[CONTRIBUTING.md](CONTRIBUTING.md#supported-platforms)). Create the two
+secrets once, then start it:
+
+```bash
+mkdir -p secrets
+openssl rand -hex 32 > secrets/publish_token   # engine -> exchange bearer token
+openssl rand -hex 32 > secrets/publish_key     # batch signing key (>= 32 bytes)
+docker compose up --build
+```
+
+`secrets/` is gitignored. The engine emits its starter events, pushes them to
+the exchange and exits; open the operator admin page at
+<http://127.0.0.1:8080/> to list and view every published document. The
+admin page is for operators only and is never exposed to agents.
+
 ## Documentation
 
 | Document | What it covers |

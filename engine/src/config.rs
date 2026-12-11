@@ -61,6 +61,23 @@ pub struct WorldConfig {
     pub politics: PoliticsInit,
     #[serde(default)]
     pub government: GovernmentInit,
+    #[serde(default)]
+    pub starter: StarterParams,
+}
+
+/// Starter events emitted at startup. Temporary scaffolding: until the
+/// simulation loop exists, this is how a run produces documents to publish.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct StarterParams {
+    /// Rounds of every starter kind (see
+    /// [`crate::newsroom::Newsroom::emit_starter_rounds`]); 0 = none.
+    pub rounds: u32,
+}
+
+impl StarterParams {
+    /// Upper bound on `rounds`, keeping startup output reviewable.
+    pub const MAX_ROUNDS: u32 = 50;
 }
 
 fn default_templates_dir() -> PathBuf {
@@ -203,6 +220,9 @@ impl WorldConfig {
         self.calibration.validate().map_err(ConfigError::Invalid)?;
         self.sectors.validate().map_err(ConfigError::Invalid)?;
         self.private.validate().map_err(ConfigError::Invalid)?;
+        if self.starter.rounds > StarterParams::MAX_ROUNDS {
+            return bad("starter.rounds must be at most 50");
+        }
         if !(self.corporate.public_daily_turnover > 0.0
             && self.corporate.public_daily_turnover <= 1.0)
         {
@@ -300,6 +320,11 @@ mod tests {
         let mut cfg: WorldConfig =
             toml::from_str("config_version = \"t\"\nseed = 1\nbaseline_dir = \"v1\"\n").unwrap();
         cfg.government.corp_tax_rate = 1.5;
+        assert!(cfg.validate().is_err());
+        cfg.government.corp_tax_rate = 0.21;
+        cfg.starter.rounds = StarterParams::MAX_ROUNDS;
+        assert!(cfg.validate().is_ok());
+        cfg.starter.rounds += 1;
         assert!(cfg.validate().is_err());
     }
 }

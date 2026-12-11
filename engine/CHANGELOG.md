@@ -10,6 +10,11 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- `[starter] rounds` in `world.toml` (temporary scaffolding until the
+  simulation loop exists): the engine binary emits that many rounds of
+  starter events at startup (`Newsroom::emit_starter_rounds`, shared with
+  the `starter_events` example), then pushes every resulting document to
+  the exchange. `config/world.toml` sets 2 rounds.
 - Push publishing (`publish`): `Publisher` sends newly visible documents
   to the exchange as a signed `public::DocumentBatch`. It POSTs to
   `FWM_EXCHANGE_INGEST_URL` with a bearer token and an HMAC-SHA256

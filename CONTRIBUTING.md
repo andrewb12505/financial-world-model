@@ -64,6 +64,14 @@ The GitHub CLI (`gh`) is useful for any lane if you open PRs from the command
 line; Docker with Compose v2 is only needed if you want to run the full stack
 locally.
 
+### Supported platforms
+
+The system runs **only as a Docker Compose stack**; that is the one supported
+way to run it. Native development (building and testing a component outside
+Docker) is done on **Linux or macOS**. Windows is out of scope: some tests
+assume a Unix environment (for example, the engine's publisher tests draw
+random keys from `/dev/urandom`). On Windows, use WSL 2 or the Compose stack.
+
 ### Engine — Rust
 
 Prerequisites: a stable Rust toolchain (`cargo`, `rustfmt`, `clippy`).

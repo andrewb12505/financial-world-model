@@ -313,6 +313,30 @@ impl Newsroom {
         self.variants.get(&kind).map_or(&[], Vec::as_slice)
     }
 
+    /// Emit `rounds` rounds of every starter kind, one event every three
+    /// hours from the world's present (so stories land overnight and in the
+    /// next session alike). Events the current state does not allow are
+    /// skipped and returned with their reason; the rest are applied.
+    pub fn emit_starter_rounds(
+        &self,
+        world: &mut World,
+        rounds: u32,
+    ) -> Vec<(EventKind, SimTime, NewsroomError)> {
+        let t0 = world.state().now;
+        let mut skipped = vec![];
+        let mut slot = 0;
+        for _ in 0..rounds {
+            for kind in EventKind::ALL {
+                slot += 1;
+                let at = t0.add_minutes(180 * slot);
+                if let Err(e) = self.emit(world, kind, at) {
+                    skipped.push((kind, at, e));
+                }
+            }
+        }
+        skipped
+    }
+
     /// Generate one `kind` event at `at`, publish its primary sources at the
     /// same time and its coverage after each outlet's lag, and apply it to
     /// the world. Returns the new event's id.

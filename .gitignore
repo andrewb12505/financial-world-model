@@ -10,3 +10,5 @@ runs/
 
 # Simple Notes
 *.txt
+# Docker secrets for the compose stack (docker-compose.yml) — never committed.
+secrets/
