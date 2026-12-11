@@ -64,10 +64,10 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 
 ### Docker
 
-- `docker compose up` — default stack: engine + exchange + postgres.
+- `docker compose up` — default stack: engine + exchange (the exchange embeds its SQLite database; there is no database service).
 - `docker compose --profile observability up` — adds Prometheus + Grafana.
 - `docker compose up --build -d` — rebuild images and start the stack detached (dev-loop entry point).
-- `docker compose logs -f <service>` — tail `engine` / `exchange` / `postgres` logs.
+- `docker compose logs -f <service>` — tail `engine` / `exchange` logs.
 - `docker compose ps` — container status.
 - `docker compose down` — stop and remove the stack's containers; add `--volumes` only when you intend to discard compose-defined volumes (run archives live there).
 - Config is **immutable during a run**: edit `config/*.toml` before startup; there is no hot reload, by design.
@@ -110,7 +110,7 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - **Default stack dev loop:**
   ```bash
   docker compose up --build -d
-  docker compose logs -f exchange   # or engine / postgres
+  docker compose logs -f exchange   # or engine
   docker compose down               # teardown
   ```
 - **Release:**
