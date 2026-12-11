@@ -224,3 +224,9 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   (the exchange does the verifying). The BSD-3-Clause license allowance in
   `deny.toml` stays, now justified by parquet's compression codecs.
 
+### Fixed
+
+- Publisher tests no longer read `/dev/urandom`. Their HMAC keys now come
+  from a seeded `SeedTree` stream, so the tests run on every platform,
+  including Windows.
+
