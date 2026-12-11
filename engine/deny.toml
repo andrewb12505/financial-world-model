@@ -73,8 +73,11 @@ ignore = [
 # license is named here, and the reason is recorded in the commit.
 #
 # Added with the dependency baseline (feat/engine-dependency-baseline):
-#   - BSD-3-Clause: subtle (constant-time compares, declared directly for
-#     HMAC token comparison) — OSI-approved, permissive
+#   - BSD-3-Clause: originally for subtle (constant-time compares), which
+#     was removed once the engine became publish-only (it signs, never
+#     verifies). The allowance stays for parquet's compression codecs:
+#     zstd, zstd-safe, zstd-sys, snap, brotli, brotli-decompressor and
+#     alloc-(no-)stdlib — OSI-approved, permissive
 #
 # Added with the parquet baseline reader (feat/engine-minimal-schema-seed):
 #   - Zlib: zlib-rs (via flate2, parquet's gzip codec) — OSI-approved,
