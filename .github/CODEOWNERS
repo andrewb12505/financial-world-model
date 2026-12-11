@@ -7,9 +7,9 @@
 # owner-reviewed: they encode internal preferences, and drift there breaks
 # workflow consistency.
 #
-# Enforcement: the Protect-main ruleset has require_code_owner_review
-# enabled; the owner is also a bypass actor, so solo merges keep working.
-# When collaborators join, give them ownership of their component area.
+# Enforcement: none for now. While the project is worked on solo, the
+# Protect-main ruleset has require_code_owner_review off. When collaborators
+# join, turn it on and give them ownership of their component area.
 #
 # Syntax: gitignore-style patterns, last match wins; owners are @users or
 # @org/teams.
