@@ -8,7 +8,14 @@
 # (docs/technical.md §9).
 runs/
 
-# Simple Notes
-*.txt
 # Docker secrets for the compose stack (docker-compose.yml) — never committed.
 secrets/
+
+# Operating system files.
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor and IDE state.
+.idea/
+*.swp
