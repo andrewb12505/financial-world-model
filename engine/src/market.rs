@@ -21,9 +21,12 @@
 //! [`IntradayProfile`] that the schema's "intraday weights" and "U-shaped
 //! volume curve" refer to.
 
+use crate::baseline::Baseline;
 use crate::calibration::CalibrationQuality;
 use crate::clock::{SESSION_BAR_END_HOURS, SimTime};
 use crate::ids::{CorpId, Symbol, TickerId};
+use crate::rng::SimRng;
+use rand_distr::{Distribution, StandardNormal};
 use serde::{Deserialize, Serialize};
 
 /// Bars per full regular session.
@@ -125,5 +128,73 @@ impl MarketState {
     /// Look up by symbol (linear; the public layer builds its own index).
     pub fn by_symbol(&self, symbol: &Symbol) -> Option<&TickerState> {
         self.tickers.iter().find(|t| &t.symbol == symbol)
+    }
+}
+
+/// Log-normal σ of the scaffold volume noise.
+pub const SCAFFOLD_VOLUME_SIGMA: f64 = 0.3;
+
+/// **Scaffolding** for one regular-session hour, until real price dynamics
+/// exist: every tradable listing gets a bar ending at `bar_end` (session
+/// `slot`) that copies the open, high, low and close of its **last baseline
+/// row**, so prices stay flat at day 0's last print.
+///
+/// Volume is not copied (one hour's print repeated all session would look
+/// fake). It is a seeded draw: the listing's calibrated daily volume × the
+/// slot's U-shaped weight × log-normal noise with mean 1 and σ
+/// [`SCAFFOLD_VOLUME_SIGMA`]. `rng` is that session hour's stream: one draw per
+/// listing, in `ticker_id` order, made even for a listing that gets no bar,
+/// so the draws never shift.
+///
+/// The first slot clears the previous session's bars. The closing slot
+/// (16:00 ET) also prints the official close (`last_close`, `last_close_at`).
+/// Listings without a baseline row get no bars.
+pub fn scaffold_session_bar(
+    market: &mut MarketState,
+    baseline: &Baseline,
+    bar_end: SimTime,
+    slot: usize,
+    rng: &mut SimRng,
+) {
+    let weight = market
+        .intraday
+        .volume_weights
+        .get(slot)
+        .copied()
+        .unwrap_or(0.0);
+    let sigma = SCAFFOLD_VOLUME_SIGMA;
+    let closing = slot + 1 == BARS_PER_SESSION;
+    for (t, series) in market.tickers.iter_mut().zip(baseline.series()) {
+        let z: f64 = StandardNormal.sample(rng);
+        if slot == 0 {
+            t.session_bars.clear();
+        }
+        let Some(src) = series.last_bar() else {
+            continue;
+        };
+        if !t.is_tradable {
+            continue;
+        }
+        let mean = t.base_daily_volume * weight;
+        let volume = if mean.is_finite() && mean > 0.0 {
+            // Saturating float → int cast; mean is finite and positive.
+            (mean * (sigma * z - sigma * sigma / 2.0).exp()).round() as u64
+        } else {
+            0
+        };
+        t.session_bars.push(HourlyBar {
+            ticker_id: t.ticker_id,
+            bar_end,
+            open: src.open,
+            high: src.high,
+            low: src.low,
+            close: src.close,
+            volume,
+        });
+        t.current_price = src.close;
+        if closing {
+            t.last_close = src.close;
+            t.last_close_at = bar_end;
+        }
     }
 }
