@@ -25,7 +25,8 @@
 //! | `template_id` | [`TemplateId`] | internal |
 //! | `epistemic_label` | [`EpistemicLabel`] | internal |
 //! | `bias_axis` | [`MediaItem::bias_axis`] | internal |
-//! | `headline & body` | inside [`MediaItem::html`] (rendered by [`crate::render`]) | public |
+//! | `headline & body` | inside [`MediaItem::html`] (rendered by [`crate::render`]); headline also in [`MediaItem::title`] | public |
+//! | *(added)* rarity | [`Tier`] on [`EventRecord::tier`] | internal |
 //! | `published_at` | [`MediaItem::published_at`] | public |
 //!
 //! Added: [`EventTarget`] (what the shock applies to), `name` (the event's
@@ -79,17 +80,28 @@ pub enum EventKind {
     PollRelease,
     /// Demand for a sector's products rises or falls.
     SectorDemandShift,
+    /// A public corporation announces the date of its next quarterly
+    /// report, a few weeks ahead (how a person learns earnings dates).
+    EarningsNotice,
 }
 
 impl EventKind {
     /// Every kind, in discriminant order.
-    pub const ALL: [EventKind; 5] = [
+    pub const ALL: [EventKind; 6] = [
         EventKind::EarningsReport,
         EventKind::CorporateTaxChange,
         EventKind::ContractAward,
         EventKind::PollRelease,
         EventKind::SectorDemandShift,
+        EventKind::EarningsNotice,
     ];
+
+    /// Whether news outlets ever write about the kind. A kind without
+    /// coverage publishes only its primary sources and needs no article
+    /// templates.
+    pub fn has_coverage(self) -> bool {
+        self != EventKind::EarningsNotice
+    }
 
     pub fn scope(self) -> EventScope {
         match self {
@@ -98,6 +110,7 @@ impl EventKind {
             EventKind::ContractAward => EventScope::GovContract,
             EventKind::PollRelease => EventScope::PoliticalCampaign,
             EventKind::SectorDemandShift => EventScope::Sector,
+            EventKind::EarningsNotice => EventScope::Corporate,
         }
     }
 
@@ -109,6 +122,7 @@ impl EventKind {
             EventKind::ContractAward => "contract_award",
             EventKind::PollRelease => "poll_release",
             EventKind::SectorDemandShift => "sector_demand_shift",
+            EventKind::EarningsNotice => "earnings_notice",
         }
     }
 }
@@ -121,6 +135,33 @@ impl MediaChannel {
             MediaChannel::CorporatePR => "pr",
             MediaChannel::SocialMedia => "social",
             MediaChannel::OfficialFiling => "filing",
+        }
+    }
+}
+
+/// How notable an event is: how much journalism it draws. Every event
+/// publishes its primary sources; the tier sets how many outlets cover it
+/// on top ([`Tier::outlets`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Tier {
+    /// Primary sources only: a small company's filing, a date notice.
+    Routine,
+    /// Covered by one or two outlets.
+    Notable,
+    /// Covered widely: a large company's results, a change in the law.
+    Major,
+}
+
+impl Tier {
+    /// Every tier, least notable first.
+    pub const ALL: [Tier; 3] = [Tier::Routine, Tier::Notable, Tier::Major];
+
+    /// How many outlets cover an event of this tier, inclusive.
+    pub fn outlets(self) -> (usize, usize) {
+        match self {
+            Tier::Routine => (0, 0),
+            Tier::Notable => (1, 2),
+            Tier::Major => (2, 4),
         }
     }
 }
@@ -146,6 +187,8 @@ pub struct EventRecord {
     pub name: String,
     /// When the event happened. Any hour of the day.
     pub occurred_at: SimTime,
+    /// How notable the event is (how much coverage it drew).
+    pub tier: Tier,
     /// J: initial log-return impulse; `0.0` for a fabricated rumor or an
     /// event with no direct price effect (a poll).
     pub true_drift_impulse: f64,
@@ -237,11 +280,27 @@ pub struct MediaItem {
     /// The page's one URL, `https://{host}{path}`: the authoring site's
     /// host (docs/technical.md §3.4) and a path unique on it. Public.
     pub url: String,
-    /// The rendered HTML page, headline and body included. Public.
-    pub html: String,
+    /// The page's headline as rendered (HTML-escaped), kept so later pages
+    /// can link to it after its HTML is released. Public.
+    pub title: String,
+    /// The rendered HTML page, headline and body included, until the page
+    /// has been released ([`crate::world::World::release_html`]); then
+    /// `None`, and [`MediaItem::html_sha256`] still commits to it. Not part
+    /// of the state fingerprint (the hash is). Public.
+    #[serde(skip)]
+    pub html: Option<String>,
+    /// Lowercase hex SHA-256 of the HTML's UTF-8 bytes. Public.
+    pub html_sha256: String,
     /// When the item becomes visible (includes reporting lag). Any hour.
     /// Public.
     pub published_at: SimTime,
+}
+
+impl MediaItem {
+    /// The page's HTML, or `""` once released (see [`MediaItem::html`]).
+    pub fn page(&self) -> &str {
+        self.html.as_deref().unwrap_or_default()
+    }
 }
 
 #[cfg(test)]
@@ -256,6 +315,7 @@ mod tests {
             target: EventTarget::Corp(CorpId(0)),
             name: "test".into(),
             occurred_at: SimTime::from_utc_minutes(0),
+            tier: Tier::Notable,
             true_drift_impulse: -0.08,
             vol_multiplier: 3.0,
             decay_half_life_hours: 24.0,

@@ -5,12 +5,14 @@
 //!
 //! 1. advances the clock one hour ([`World::advance_tick`]; on session hours
 //!    this includes the scaffold market step);
-//! 2. emits the tick's **scaffold events** at the new time
-//!    (`[scaffold] events_per_tick`, cycling through [`EventKind::ALL`]);
+//! 2. emits every event the scheduler has due at the new time
+//!    ([`crate::schedule::due`]: earnings on each company's schedule, the
+//!    other kinds at random by their configured rates);
 //! 3. records the tick in the [`TickChain`]: the fingerprint covers steps 1
 //!    and 2;
 //! 4. releases the documents that are now due: pushed to the exchange when
-//!    publishing is on, otherwise only counted.
+//!    publishing is on, otherwise only counted. Released pages' HTML is then
+//!    dropped from memory ([`World::release_html`]); their hashes stay.
 //!
 //! # Ending a run
 //!
@@ -23,14 +25,13 @@
 //! earlier. It is checked **between** ticks, so a run never stops halfway
 //! through one: the chain head always describes a whole tick.
 //!
-//! Scaffold events are temporary. The real event system will weigh
-//! whether, when and what fires; this loop is where it will plug in.
 
 use crate::clock::{Date, SimTime};
-use crate::events::EventKind;
+use crate::events::{EventKind, Tier};
 use crate::ids::EventId;
 use crate::newsroom::{Newsroom, NewsroomError};
 use crate::publish::{PublishError, Publisher};
+use crate::schedule;
 use crate::tick::{TickChain, TickRecord};
 use crate::world::{World, WorldError};
 use std::fmt;
@@ -75,9 +76,9 @@ pub struct TickReport {
     pub round: u64,
     /// The session bar slot that closed at this tick, if any.
     pub session_slot: Option<usize>,
-    /// Scaffold events emitted at this tick.
-    pub emitted: Vec<(EventKind, EventId)>,
-    /// Scaffold events the current state did not allow, with the reason.
+    /// Events emitted at this tick, in [`crate::schedule::due`] order.
+    pub emitted: Vec<Emitted>,
+    /// Due events the current state did not allow, with the reason.
     pub skipped: Vec<(EventKind, NewsroomError)>,
     /// Documents created at this tick (primary sources due now, coverage
     /// later).
@@ -86,9 +87,22 @@ pub struct TickReport {
     pub released: usize,
 }
 
+/// One emitted event, as the tick report shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Emitted {
+    pub kind: EventKind,
+    pub id: EventId,
+    pub tier: Tier,
+    /// The event's log name (`earnings_report ABC 2026Q4`).
+    pub name: String,
+}
+
 /// Totals over a run so far.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RunTotals {
+    /// Earnings notices published at the start ([`schedule::backlog`]).
+    pub backlog: usize,
+    /// Events emitted by ticks (the backlog not included).
     pub events: usize,
     pub skipped: usize,
     pub released: usize,
@@ -102,32 +116,40 @@ pub struct Run<'a> {
     publisher: Option<Publisher>,
     chain: TickChain,
     deadline: SimTime,
-    events_per_tick: u32,
-    /// Next index into [`EventKind::ALL`] for scaffold events.
-    next_kind: usize,
     totals: RunTotals,
 }
 
 impl<'a> Run<'a> {
-    /// Record `world` as tick 0 and release what is already due. The
-    /// deadline and scaffold settings come from the world's config.
+    /// Publish the earnings-notice backlog ([`schedule::backlog`]) at day
+    /// 0's close, record the world as tick 0 and release what is already
+    /// due. The deadline comes from the world's config.
     pub fn start(
-        world: World,
+        mut world: World,
         newsroom: &'a Newsroom,
         publisher: Option<Publisher>,
     ) -> Result<Self, RunError> {
+        let now = world.state().now;
+        let mut backlog = 0;
+        for due in schedule::backlog(&world) {
+            if newsroom
+                .emit_for(&mut world, due.kind, now, due.subject)
+                .is_ok()
+            {
+                backlog += 1;
+            }
+        }
         let chain = TickChain::start(&world)?;
         let deadline = deadline(world.day0(), world.config().run.days);
-        let events_per_tick = world.config().scaffold.events_per_tick;
         let mut run = Self {
             world,
             newsroom,
             publisher,
             chain,
             deadline,
-            events_per_tick,
-            next_kind: 0,
-            totals: RunTotals::default(),
+            totals: RunTotals {
+                backlog,
+                ..RunTotals::default()
+            },
         };
         run.totals.released = run.release()?;
         Ok(run)
@@ -136,21 +158,29 @@ impl<'a> Run<'a> {
     /// Advance one tick (see the module docs for the order of steps).
     pub fn tick(&mut self) -> Result<TickReport, RunError> {
         let newsroom = self.newsroom;
-        let (n, first_kind) = (self.events_per_tick as usize, self.next_kind);
         let before = self.world.state().media.len();
-        let (record, (emitted, skipped)) = self.chain.step_with(&mut self.world, |w| {
+        let (record, (ids, skipped)) = self.chain.step_with(&mut self.world, |w| {
             let now = w.state().now;
-            let (mut emitted, mut skipped) = (vec![], vec![]);
-            for i in 0..n {
-                let kind = EventKind::ALL[(first_kind + i) % EventKind::ALL.len()];
-                match newsroom.emit(w, kind, now) {
-                    Ok(id) => emitted.push((kind, id)),
-                    Err(e) => skipped.push((kind, e)),
+            let (mut ids, mut skipped) = (vec![], vec![]);
+            for due in schedule::due(w) {
+                match newsroom.emit_for(w, due.kind, now, due.subject) {
+                    Ok(id) => ids.push(id),
+                    Err(e) => skipped.push((due.kind, e)),
                 }
             }
-            Ok::<_, WorldError>((emitted, skipped))
+            Ok::<_, WorldError>((ids, skipped))
         })?;
-        self.next_kind = (first_kind + n) % EventKind::ALL.len();
+        let events = &self.world.state().events;
+        let emitted: Vec<Emitted> = ids
+            .into_iter()
+            .filter_map(|id| events.get(usize::try_from(id.0).ok()?))
+            .map(|e| Emitted {
+                kind: e.kind,
+                id: e.event_id,
+                tier: e.tier,
+                name: e.name.clone(),
+            })
+            .collect();
         let documents = self.world.state().media.len() - before;
         let released = self.release()?;
         self.totals.events += emitted.len();
@@ -186,23 +216,16 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// Release documents due by the world's present. Returns how many
-    /// became due since the last release.
+    /// Release documents due by the world's present, then drop their HTML.
+    /// Returns how many became due since the last release.
     fn release(&mut self) -> Result<usize, RunError> {
         let now = self.world.state().now;
-        match self.publisher.as_mut() {
-            Some(p) => Ok(p.publish(&self.world, now)?),
-            None => {
-                let due = self
-                    .world
-                    .state()
-                    .media
-                    .iter()
-                    .filter(|m| m.published_at <= now)
-                    .count();
-                Ok(due - self.totals.released)
-            }
-        }
+        let sent = match self.publisher.as_mut() {
+            Some(p) => Some(p.publish(&self.world, now)?),
+            None => None,
+        };
+        let dropped = self.world.release_html(now);
+        Ok(sent.unwrap_or(dropped))
     }
 
     pub fn world(&self) -> &World {

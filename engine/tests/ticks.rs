@@ -15,7 +15,7 @@ use engine::world::World;
 /// when the state, its encoding, or the tick step changes: review the diff,
 /// then update.
 const GOLDEN_CHAIN_SEED_42_24_TICKS: &str =
-    "509e678a937b152ed7ac0f887fb38e3509af46b57ee815e559f040eeb403da69";
+    "3f32f1e80261252eaf9f076b27ffccb4575d08460835b373c37b4c36ac4044ab";
 
 fn world(seed: u64, dir: &std::path::Path) -> World {
     World::initialize(standard_baseline(dir), &config(seed, dir)).unwrap()

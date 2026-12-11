@@ -237,7 +237,7 @@ fn golden_fingerprint() {
     assert_eq!(w.fingerprint_hex().unwrap(), GOLDEN_SEED_42);
 }
 
-const GOLDEN_SEED_42: &str = "b79d725a02489f77c5ad7e834f53fa5fe758ab5b971022cf6fbf1a83d69cec25";
+const GOLDEN_SEED_42: &str = "6c36da8795b05f6dd02ee06644a315608ea060c67feef7cbd0cce9bfcf9baa1a";
 
 /// One of each starter event, on the hour, from day-0 close.
 fn with_starter_events(seed: u64, dir: &std::path::Path) -> World {
@@ -288,4 +288,4 @@ fn golden_events_fingerprint() {
 }
 
 const GOLDEN_EVENTS_SEED_42: &str =
-    "4adf24b0edc56d5f8f694ab589cd659f1206a79080ae46fc0150de0d536a470d";
+    "f1342704e7a89e1e975fcc233e63f64ff9522a1b12ea8aee8979e60d524f522c";

@@ -64,6 +64,8 @@ fn world(dir: &std::path::Path) -> World {
     World::initialize(standard_baseline(dir), &config_with_private(11, dir, 25)).unwrap()
 }
 
+const HTML: &str = "<article><h1>BBB insiders loading up?</h1><p>Sources say...</p></article>";
+
 fn media(id: u64, at: SimTime) -> MediaItem {
     MediaItem {
         media_id: MediaId(id),
@@ -75,7 +77,9 @@ fn media(id: u64, at: SimTime) -> MediaItem {
         subjects: vec![CorpId(1)],
         outlet: "forum".into(),
         url: format!("https://forum.example/t/{id}"),
-        html: "<article><h1>BBB insiders loading up?</h1><p>Sources say...</p></article>".into(),
+        title: "BBB insiders loading up?".into(),
+        html: Some(HTML.into()),
+        html_sha256: engine::public::sha256_hex(HTML.as_bytes()),
         published_at: at,
     }
 }

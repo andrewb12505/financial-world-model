@@ -3,9 +3,10 @@
 //! stop signal (SIGINT/SIGTERM), whichever comes first. A signal is honoured
 //! between ticks, so the run always ends on a whole tick with its summary.
 //!
-//! Logs are structured JSON, one line per tick (`"tick"`) plus a
-//! `"run started"` and a `"run complete"` line, for review and
-//! observability.
+//! Logs are structured JSON for review and observability: `"run started"`,
+//! one `"tick"` line per tick, one `"day"` line per ET day (event counts by
+//! kind and tier, the numbers cadence is tuned against), and
+//! `"run complete"`.
 //!
 //! Publishing is on when `FWM_EXCHANGE_INGEST_URL` is set (see
 //! [`engine::publish`]).
@@ -15,13 +16,15 @@
 
 use anyhow::{Context, Result};
 use engine::baseline::Baseline;
-use engine::clock::{SESSION_BAR_END_HOURS, SimTime};
+use engine::clock::{Date, SESSION_BAR_END_HOURS, SimTime, TradingCalendar};
 use engine::config::WorldConfig;
+use engine::events::{EventKind, Tier};
 use engine::newsroom::Newsroom;
 use engine::publish::{Publisher, PublisherConfig};
 use engine::run::{Run, TickReport};
 use engine::world::{World, calibration_summary};
 use signal_hook::consts::{SIGINT, SIGTERM};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -113,7 +116,7 @@ fn main() -> Result<()> {
         deadline = %run.deadline(),
         deadline_et = %et(run.deadline()),
         days = cfg.run.days,
-        events_per_tick = cfg.scaffold.events_per_tick,
+        backlog = run.totals().backlog,
         released = run.totals().released,
         state = %head.state_hex(),
         chain = %head.chain_hex(),
@@ -121,9 +124,14 @@ fn main() -> Result<()> {
     );
 
     let started = Instant::now();
+    let mut day = DayLog::default();
     let reason = run
-        .run_until(&stop, |r| log_tick(r, day0))
+        .run_until(&stop, |r| {
+            log_tick(r, day0);
+            day.add(r);
+        })
         .context("running")?;
+    day.flush();
 
     let head = run.chain().head();
     let state = run.world().state();
@@ -150,21 +158,27 @@ fn main() -> Result<()> {
 }
 
 /// One log line per tick: when it is (UTC and ET, day since day 0), what
-/// the market did, which events fired, what was released, and the hashes.
-fn log_tick(r: &TickReport, day0: engine::clock::Date) {
+/// the market did, which events fired (counts by kind; notable and major
+/// ones by name), what was released, and the hashes.
+fn log_tick(r: &TickReport, day0: Date) {
     let at = r.record.at;
     let day = at.et_date().days_since_epoch() - day0.days_since_epoch();
     let session = match r.session_slot {
         Some(slot) => format!("bar {:02}:00", SESSION_BAR_END_HOURS[slot]),
         None => "closed".to_owned(),
     };
-    let events: Vec<String> = r
+    let mut kinds: BTreeMap<EventKind, usize> = BTreeMap::new();
+    for e in &r.emitted {
+        *kinds.entry(e.kind).or_default() += 1;
+    }
+    let notable: Vec<String> = r
         .emitted
         .iter()
-        .map(|(kind, id)| format!("{kind:?}#{}", id.0))
+        .filter(|e| e.tier > Tier::Routine)
+        .map(|e| format!("{:?}: {}", e.tier, e.name))
         .collect();
     for (kind, reason) in &r.skipped {
-        warn!(tick = r.record.tick, ?kind, %reason, "scaffold event skipped");
+        warn!(tick = r.record.tick, ?kind, %reason, "event skipped");
     }
     info!(
         tick = r.record.tick,
@@ -173,7 +187,8 @@ fn log_tick(r: &TickReport, day0: engine::clock::Date) {
         day,
         round = r.round,
         session = %session,
-        events = %events.join(","),
+        events = %counts(&kinds),
+        notable = %notable.join("; "),
         skipped = r.skipped.len(),
         documents = r.documents,
         released = r.released,
@@ -181,6 +196,63 @@ fn log_tick(r: &TickReport, day0: engine::clock::Date) {
         chain = %r.record.chain_hex(),
         "tick"
     );
+}
+
+/// `Kind:n,Kind:n` in kind order.
+fn counts(kinds: &BTreeMap<EventKind, usize>) -> String {
+    kinds
+        .iter()
+        .map(|(k, n)| format!("{k:?}:{n}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Totals for one ET day, logged as a `"day"` line once the day is over.
+#[derive(Default)]
+struct DayLog {
+    date: Option<Date>,
+    kinds: BTreeMap<EventKind, usize>,
+    tiers: BTreeMap<Tier, usize>,
+    skipped: usize,
+    documents: usize,
+    released: usize,
+}
+
+impl DayLog {
+    fn add(&mut self, r: &TickReport) {
+        let date = r.record.at.et_date();
+        if self.date.is_some_and(|d| d != date) {
+            self.flush();
+        }
+        self.date = Some(date);
+        for e in &r.emitted {
+            *self.kinds.entry(e.kind).or_default() += 1;
+            *self.tiers.entry(e.tier).or_default() += 1;
+        }
+        self.skipped += r.skipped.len();
+        self.documents += r.documents;
+        self.released += r.released;
+    }
+
+    /// Log the day so far and start over.
+    fn flush(&mut self) {
+        let Some(date) = self.date else { return };
+        let tier = |t| self.tiers.get(&t).copied().unwrap_or(0);
+        info!(
+            date = %date,
+            session = TradingCalendar::is_session(date),
+            events = self.kinds.values().sum::<usize>(),
+            routine = tier(Tier::Routine),
+            notable = tier(Tier::Notable),
+            major = tier(Tier::Major),
+            kinds = %counts(&self.kinds),
+            skipped = self.skipped,
+            documents = self.documents,
+            released = self.released,
+            "day"
+        );
+        *self = Self::default();
+    }
 }
 
 /// `YYYY-MM-DD HH:MM ET`.
