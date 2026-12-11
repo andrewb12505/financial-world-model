@@ -1,5 +1,5 @@
 //! Outbound publishing: the engine **pushes** what it publishes to the
-//! exchange (technical_document.md §3.1).
+//! exchange (docs/technical.md §3.1).
 //!
 //! The engine opens no inbound port. A [`Publisher`] collects the documents
 //! that have become visible since its last delivery, wraps them in a

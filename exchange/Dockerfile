@@ -1,4 +1,4 @@
-# Exchange image (technical_document.md §6): distroless Node, non-root, no
+# Exchange image (docs/technical.md §6): distroless Node, non-root, no
 # shell. Install scripts stay disabled (.npmrc ignore-scripts=true).
 #
 # Base images are pinned by digest; bump them deliberately.

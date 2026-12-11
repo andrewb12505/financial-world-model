@@ -25,7 +25,7 @@ matters.
 - **Code** — engine (Rust), exchange (TypeScript), harness (Python), repo tooling.
 - **Benchmark scorecards** — run a model against the benchmark locally and
   submit a scorecard JSON (see [Benchmark participation](#benchmark-participation)).
-- **Docs & conventions** — design doc, technical doc, README, this guide.
+- **Docs & conventions** — `docs/`, README, this guide.
 - **Issues & discussion** — bug reports, feature ideas, benchmark questions.
 
 ## Repo map
@@ -43,9 +43,8 @@ matters.
 | `runs/` | Local run archives — gitignored, never committed |
 
 The authoritative conventions live in **[AGENTS.md](AGENTS.md)** — read it
-before your first PR. The system design is documented in
-`financial_world_model.md` (what is simulated) and `technical_document.md`
-(how it is built and operated).
+before your first PR. The system is documented in
+`docs/technical.md` (how it is built and operated).
 
 ## Getting started — choose your toolchain
 
@@ -128,7 +127,7 @@ Personal agent/LLM preferences (if you use one) belong in a gitignored
    - harness: `uv sync --frozen` then `uv run python -m scripts.<name>`
 3. **Changelog.** Every user-facing change updates the relevant part's
    `CHANGELOG.md` directly under `[Unreleased]` (Keep-a-Changelog sections;
-   root `CHANGELOG.md` for repo-level entries — rules in technical_document.md
+   root `CHANGELOG.md` for repo-level entries — rules in docs/technical.md
    §10.1). Docs-only changes outside `benchmark/`, `.github/**`-only changes,
    and lockfile-only diffs are exempt.
 4. **PR.** Open against `main`, fill the template completely, and complete

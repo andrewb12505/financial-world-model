@@ -1,7 +1,7 @@
 /**
  * Exchange configuration, read once at startup from the environment.
  *
- * Secrets arrive as docker secrets (technical_document.md §6): each `NAME`
+ * Secrets arrive as docker secrets (docs/technical.md §6): each `NAME`
  * may instead be given as `NAME_FILE`, a path such as `/run/secrets/...`,
  * which wins over the plain variable. The names match the engine's
  * publisher (`engine::publish`), so one pair of secrets serves both sides.

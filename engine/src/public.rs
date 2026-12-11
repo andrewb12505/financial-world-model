@@ -116,7 +116,7 @@ pub struct PublishedDocument {
     pub published_at: SimTime,
     pub html: String,
     /// Lowercase hex SHA-256 of `html`'s UTF-8 bytes, for integrity checks
-    /// and the run's hash manifest (technical_document.md §4.2, §4.3).
+    /// and the run's hash manifest (docs/technical.md §4.2, §4.3).
     pub html_sha256: String,
 }
 

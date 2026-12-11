@@ -1,7 +1,7 @@
 # Pinned Rust toolchain for the engine.
 #
 # Why a pin and not a floating `stable`: the golden determinism suite
-# (technical_document.md §4.3, §7) compares runs against committed reference
+# (docs/technical.md §4.3, §7) compares runs against committed reference
 # hashes. A toolchain bump between two runs can change codegen or library
 # behaviour enough to break a golden for reasons that have nothing to do with
 # the simulation — the pin makes "same seed → same bytes" reproducible on CI,

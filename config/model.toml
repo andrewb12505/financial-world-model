@@ -1,10 +1,10 @@
 config_version = "0.0.0"
 
 # Model configuration: the model under test and the benchmark-run settings
-# (technical_document.md §3.3). Injected at startup, immutable for the life
+# (docs/technical.md §3.3). Injected at startup, immutable for the life
 # of a run, like world.toml.
 #
-# STUB: nothing reads this file yet. Values settled in technical_document.md
+# STUB: nothing reads this file yet. Values settled in docs/technical.md
 # are filled in; open ones are commented out. The official values of every
 # benchmark-controlled setting (tool limits, memory cap, decision window,
 # prompt) live in benchmark/'s versioned golden config. A run whose values
@@ -13,7 +13,7 @@ config_version = "0.0.0"
 [model]
 # Model identity, runtime, context length and sampling settings are not
 # configured here: the harness reads them from the API it calls and writes
-# them into the run registry at startup (technical_document.md §4.4).
+# them into the run registry at startup (docs/technical.md §4.4).
 reasoning = true             # the one toggle most models expose; always on (§11.4)
 
 [turn]

@@ -1,4 +1,4 @@
-// ESLint flat config — CI enforces `npm run lint` (AGENTS.md, technical_document.md §10).
+// ESLint flat config — CI enforces `npm run lint` (AGENTS.md, docs/technical.md §10).
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 

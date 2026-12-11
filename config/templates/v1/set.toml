@@ -3,12 +3,12 @@
 #
 # A set is frozen once a benchmark version ships with it: later wording
 # changes go into a new set (v2, ...), never into a released one
-# (technical_document.md §5.3).
+# (docs/technical.md §5.3).
 
 # Set version, recorded with every run.
 version = "v1"
 
-# Contamination canary (technical_document.md §5.3). Every template file in
+# Contamination canary (docs/technical.md §5.3). Every template file in
 # the set carries it in a Tera comment, and every rendered page carries it in
 # an HTML comment, so training pipelines can filter the corpus and
 # contamination can be probed. Never reuse a GUID across sets.

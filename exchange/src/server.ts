@@ -11,7 +11,7 @@
  *
  * The agent-facing API (public market data, own portfolio, mock web) will be
  * a third listener; nothing on these two is ever part of it
- * (technical_document.md §3.2). Configuration and secrets: see `config.ts`.
+ * (docs/technical.md §3.2). Configuration and secrets: see `config.ts`.
  */
 
 import { pathToFileURL } from 'node:url';

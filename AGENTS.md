@@ -1,15 +1,14 @@
 # AGENTS.md — Conventions & Expectations
 
-Guidance for everyone working in this monorepo, human or AI agent. Read alongside `technical_document.md` (how the system is built and operated) and `financial_world_model.md` (what the simulation models).
+Guidance for everyone working in this monorepo, human or AI agent. Read alongside `docs/technical.md` (how the system is built and operated).
 
 ## What this repo is
 
-- `financial_world_model.md` — the design doc: world tiers, entities, mechanics.
-- `technical_document.md` — the technical doc: stack, boundaries, protocols, security, testing, scoring, leaderboard.
+- `docs/` — project documentation. `docs/technical.md` is the technical doc: stack, boundaries, protocols, security, testing, scoring, leaderboard.
 - `engine/` — Rust simulation engine (all hidden state, in memory).
 - `exchange/` — TypeScript (Fastify) mock exchange: public mirror, accounts, REST API, UI.
 - `harness/` — Python agent harness: runs the agent loop against the exchange API during a run; no scoring.
-- `benchmark/` — separate Python project run after the engine/exchange/harness cycle: official versioned configs (golden prompt, golden config), reading of all hashed artifacts, scoring math and results (rubric mirrored in `benchmark/README.md` from technical_document.md §11).
+- `benchmark/` — separate Python project run after the engine/exchange/harness cycle: official versioned configs (golden prompt, golden config), reading of all hashed artifacts, scoring math and results (rubric mirrored in `benchmark/README.md` from docs/technical.md §11).
 - `CHANGELOG.md` (root) + per-part `CHANGELOG.md` files — release notes, edited directly (Keep-a-Changelog schema; root is the stack-release digest).
 - `config/` — injected run configuration (`world.toml`, `model.toml`); read-only at runtime.
 - `scorecards/` — curated benchmark scorecards, one JSON per model.
@@ -28,9 +27,9 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 
 ## Documentation workflow
 
-- `financial_world_model.md` (design) and `technical_document.md` (technical) are the source-of-truth docs — updated **only when a decision is settled**, never let them drift ahead of agreement.
+- `docs/technical.md` is the source-of-truth doc — updated **only when a decision is settled**, never let it drift ahead of agreement.
 - **Rust documentation follows cargo's built-in flow:** write doc comments in the source (`///` on items, `//!` on modules and the crate root) and generate the API docs with `cargo doc`. Code documentation lives with the code, not in separate hand-maintained files — update it in the same change as the code it describes.
-- Run artifacts are never committed: the project regenerates from seed + config (see technical_document.md §9). The exceptions are curated data: `scorecards/` and generated tables.
+- Run artifacts are never committed: the project regenerates from seed + config (see docs/technical.md §9). The exceptions are curated data: `scorecards/` and generated tables.
 - The leaderboard in `README.md` is generated between its markers — never hand-edit it.
 - **Personal LLM preferences live in `AGENTS.local.md`** — copy `AGENTS.local.md.example` to create it; the `*.local.md` gitignore pattern keeps such files local and uncommitted. They exist so personal tool/model choices and style notes never end up as edits to project-level guidance — `AGENTS.md` changes only through CODEOWNERS review, like any convention file.
 - **`CLAUDE.md` is a Claude Code compatibility shim, not a copy.** It `@`-imports `AGENTS.md` (the line `@AGENTS.md`) so Claude Code picks up project conventions without doubling context for harnesses that read both files. Claude-specific conventions may be appended to `CLAUDE.md`; `AGENTS.md` itself stays portable — no harness-specific syntax. Never sync it as a full copy.
@@ -84,11 +83,11 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 | `gh pr create --fill` | Open a PR from the current branch — title/body derived from the commit messages |
 | `gh pr checks --watch` | Follow the PR's CI status until it completes |
 | `gh run list` / `gh run watch` | Inspect and follow GitHub Actions runs |
-| `gh release create vX.Y.Z --generate-notes` | Cut a release after tagging — on tag, CI pushes pinned images to GHCR (technical_document.md §10) |
+| `gh release create vX.Y.Z --generate-notes` | Cut a release after tagging — on tag, CI pushes pinned images to GHCR (docs/technical.md §10) |
 
 ### Common command chains
 
-- **Pre-commit validation (mirrors CI — technical_document.md §10):**
+- **Pre-commit validation (mirrors CI — docs/technical.md §10):**
   ```bash
   # engine (from repo root)
   cd engine && cargo fmt && cargo clippy -- -D warnings && cargo test && cargo audit  # audit needs network
@@ -125,23 +124,23 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 **Rust (engine)**
 - `rustfmt` formatting; clippy-clean with warnings as errors.
 - No `unwrap()` in runtime paths — proper error handling; panics in the engine break soak runs.
-- **All randomness is seeded.** Never use a global/unseeded RNG in the engine — the single-RNG-stream principle (design §1.14.9) is what makes every run reproducible.
+- **All randomness is seeded.** Never use a global/unseeded RNG in the engine — the single-RNG-stream principle (docs/technical.md §7.1) is what makes every run reproducible.
 
 **TypeScript (exchange)**
 - Strict mode; ESLint clean.
 - Fastify JSON-schema validation on **every** route; parameterized SQL only.
 - Dependency install scripts are disabled via `exchange/.npmrc` (`ignore-scripts=true`) — supply-chain hardening against postinstall-script worms; if a future dependency genuinely needs build scripts, revisit this decision explicitly.
-- Never log secrets or tokens; error responses must not leak internal state (design §2.5 applies to error paths too).
+- Never log secrets or tokens; error responses must not leak internal state (the observability contract, docs/technical.md §4.1, applies to error paths too).
 
 **Python (harness, benchmark)**
 - Type hints where practical; small focused scripts over frameworks.
 
 **General**
-- The observability contract (design §2.5) is inviolate in code: the engine publishes only whitelisted artifacts; ingestion rejects unknown fields.
+- The observability contract (docs/technical.md §4.1) is inviolate in code: the engine publishes only whitelisted artifacts; ingestion rejects unknown fields.
 - Each codebase directory stays language-pure: `engine/` = Rust code + config only; `exchange/` = npm packages + TypeScript only; `harness/` = Python code + agentic-interface/LLM-connector config only; `benchmark/` = benchmark code/config only.
 - Tests accompany code changes; the golden determinism tests must pass before anything merges.
 - New published ports, dependencies, or schema changes: discuss before adding — the stack is deliberately lean.
 
 ## Security summary
 
-Details in technical_document.md §6. The short version: localhost-bind by default; secrets via environment/docker-secrets only; audits and scans run in CI; the engine container is distroless with zero published ports. Security is first-class here even though the system is a private simulator — process parity with real practice is the point.
+Details in docs/technical.md §6. The short version: localhost-bind by default; secrets via environment/docker-secrets only; audits and scans run in CI; the engine container is distroless with zero published ports. Security is first-class here even though the system is a private simulator — process parity with real practice is the point.

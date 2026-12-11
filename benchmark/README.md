@@ -1,14 +1,14 @@
 # Benchmark
 
-This directory holds everything explicitly related to the **benchmark**: the **golden prompt**, the **golden config**, and the benchmark's own code and configuration. Participating agents are scored against this spec, and the leaderboard (technical_document.md §12) is generated from the resulting scorecards.
+This directory holds everything explicitly related to the **benchmark**: the **golden prompt**, the **golden config**, and the benchmark's own code and configuration. Participating agents are scored against this spec, and the leaderboard (docs/technical.md §12) is generated from the resulting scorecards.
 
-The golden prompt and golden config files land here as the benchmark spec is pre-registered at spec freeze (technical_document.md §13). Until then, this README mirrors the run plan and scoring principles for visibility. The scoring method itself is deferred until the engine is stable.
+The golden prompt and golden config files land here as the benchmark spec is pre-registered at spec freeze (docs/technical.md §13). Until then, this README mirrors the run plan and scoring principles for visibility. The scoring method itself is deferred until the engine is stable.
 
-> **Provenance.** The section below is copied from `technical_document.md` §11 — the source of truth. If the two ever disagree, `technical_document.md` wins; update both in the same change. Bare section references (§3.6, §4.4, §7.4, …) point into `technical_document.md`.
+> **Provenance.** The section below is copied from `docs/technical.md` §11 — the source of truth. If the two ever disagree, `docs/technical.md` wins; update both in the same change. Bare section references (§3.6, §4.4, §7.4, …) point into `docs/technical.md`.
 
 ---
 
-## Scoring & Ranking (mirror of technical_document.md §11)
+## Scoring & Ranking (mirror of docs/technical.md §11)
 
 **Status:** the run plan (§11.1–11.4) is settled. **The scoring method is deferred until the engine is stable**, because only then is it certain which metrics the outputs can and can't support. §11.5 records the principles the method must follow.
 

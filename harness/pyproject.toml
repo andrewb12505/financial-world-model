@@ -1,7 +1,7 @@
 [project]
 name = "financial-world-model-harness"
 version = "0.1.0"
-description = "Offline scoring harness — reads run archives and the exchange API; never the engine (technical_document.md §1)"
+description = "Offline scoring harness — reads run archives and the exchange API; never the engine (docs/technical.md §1)"
 license = "MIT"
 requires-python = ">=3.12"
 # Dependency surface is deliberately minimal (AGENTS.md): the harness talks to

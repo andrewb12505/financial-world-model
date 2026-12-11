@@ -7,12 +7,12 @@ report one.
 
 ## Supported deployment posture
 
-The supported deployment is the default stack described in `technical_document.md`:
+The supported deployment is the default stack described in `docs/technical.md`:
 
 - **localhost-bound** services; the engine container is **distroless with zero
   published ports**.
 - The engine has **no network egress** except the whitelisted artifacts it
-  publishes for the exchange (design §2.5 / technical_document.md §4.1); the
+  publishes for the exchange (docs/technical.md §4.1); the
   exchange is the only intended consumer, and ingestion rejects unknown fields.
 - All state is in-memory and ephemeral; runs regenerate from seed + config.
 

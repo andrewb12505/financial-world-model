@@ -16,7 +16,7 @@
 //!
 //! So two runs with equal chain heads passed through the same states in
 //! the same order. Any tick's state can be rebuilt by replaying from seed
-//! and config (technical_document.md §7.3); its fingerprint then checks the
+//! and config (docs/technical.md §7.3); its fingerprint then checks the
 //! replay against the record.
 
 use crate::clock::SimTime;

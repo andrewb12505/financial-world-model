@@ -15,7 +15,7 @@
 [graph]
 # `targets` is deliberately left unset so the dependency graph covers every
 # platform a crate in the tree can build for, not just the distroless Linux
-# image the engine ships as (technical_document.md §6). Narrowing to a single
+# image the engine ships as (docs/technical.md §6). Narrowing to a single
 # triple would hide target-specific dependencies and their advisories.
 
 [advisories]

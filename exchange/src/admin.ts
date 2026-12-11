@@ -1,5 +1,5 @@
 /**
- * Operator admin pages (technical_document.md §3.2, §6).
+ * Operator admin pages (docs/technical.md §3.2, §6).
  *
  * Their own listener, published only on the host's loopback; never part of
  * the agent's API, never linked from anything the agent can reach. The agent

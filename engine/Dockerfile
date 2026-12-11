@@ -1,4 +1,4 @@
-# Engine image (technical_document.md §6): a distroless, non-root runtime
+# Engine image (docs/technical.md §6): a distroless, non-root runtime
 # with no shell and no package manager, and zero published ports. The engine
 # only pushes outbound to the exchange.
 #
