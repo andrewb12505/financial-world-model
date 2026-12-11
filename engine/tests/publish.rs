@@ -10,8 +10,10 @@ use engine::events::EventKind;
 use engine::newsroom::Newsroom;
 use engine::public::{self, DocumentBatch};
 use engine::publish::{PublishError, Publisher, PublisherConfig, RetryPolicy, Secret};
+use engine::rng::{MasterSeed, SeedTree, StreamDomain};
 use engine::world::World;
 use hmac::{Hmac, KeyInit, Mac};
+use rand::TryRng;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -21,14 +23,20 @@ use std::time::Duration;
 
 const TOKEN: &str = "test-token";
 
-/// A fresh random HMAC key for one test: hex of 32 bytes from the OS. No
-/// key material lives in the source (code scanning rightly flags
-/// hard-coded keys); the tests only need the two sides to agree.
-fn random_key() -> String {
+/// Master seed for test keys. It is unrelated to any world seed.
+const KEY_SEED: MasterSeed = MasterSeed(0x6b65_7973);
+
+/// An HMAC key for one test: hex of 32 bytes drawn from a seeded stream.
+/// Each `n` gives a different key, and the same `n` always gives the same
+/// key. No key material lives in the source (code scanning rightly flags
+/// hard-coded keys), and the tests only need the two sides to agree. The
+/// draw goes through `SeedTree` like every other random value
+/// (`engine/clippy.toml`), so it works on every platform.
+fn test_key(n: u32) -> String {
     let mut bytes = [0u8; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut bytes))
-        .unwrap();
+    let Ok(()) = SeedTree::new(KEY_SEED)
+        .stream(StreamDomain::Events, n)
+        .try_fill_bytes(&mut bytes);
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -132,7 +140,7 @@ fn delivers_a_signed_batch_of_public_documents() {
     let dir = tempfile::tempdir().unwrap();
     let w = world(dir.path());
     let (url, rx) = exchange(vec![204]);
-    let key = random_key();
+    let key = test_key(1);
     let mut p = Publisher::new(config(url, &key, 1));
     let as_of = latest(&w);
     assert_eq!(p.publish(&w, as_of).unwrap(), w.state().media.len());
@@ -193,7 +201,7 @@ fn sends_only_documents_that_are_new_and_visible() {
     assert!(early < media.len());
 
     let (url, rx) = exchange(vec![204, 204]);
-    let mut p = Publisher::new(config(url, &random_key(), 1));
+    let mut p = Publisher::new(config(url, &test_key(2), 1));
     assert_eq!(p.publish(&w, first).unwrap(), early);
     assert_eq!(p.publish(&w, latest(&w)).unwrap(), media.len() - early);
     // Nothing new: no request at all (the stand-in has stopped listening).
@@ -216,7 +224,7 @@ fn transient_failures_are_retried_and_resent_unchanged() {
     let dir = tempfile::tempdir().unwrap();
     let w = world(dir.path());
     let (url, rx) = exchange(vec![500, 503, 204]);
-    let mut p = Publisher::new(config(url, &random_key(), 2));
+    let mut p = Publisher::new(config(url, &test_key(3), 2));
     let as_of = latest(&w);
     match p.publish(&w, as_of) {
         Err(PublishError::Undelivered {
@@ -239,7 +247,7 @@ fn rejections_fail_at_once() {
     let dir = tempfile::tempdir().unwrap();
     let w = world(dir.path());
     let (url, rx) = exchange(vec![401, 204]);
-    let mut p = Publisher::new(config(url, &random_key(), 3));
+    let mut p = Publisher::new(config(url, &test_key(4), 3));
     match p.publish(&w, latest(&w)) {
         Err(PublishError::Rejected {
             sequence: 1,
@@ -265,7 +273,7 @@ fn configuration_comes_from_the_environment() {
         "http://exchange:8080/in".to_owned(),
     );
     let token = ("FWM_PUBLISH_TOKEN", TOKEN.to_owned());
-    let secret_key = random_key();
+    let secret_key = test_key(5);
     let key = ("FWM_PUBLISH_KEY", secret_key.clone());
 
     // No endpoint: publishing is off.
@@ -288,7 +296,7 @@ fn configuration_comes_from_the_environment() {
     // A secret file wins over the plain variable.
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("key");
-    let file_key = random_key();
+    let file_key = test_key(6);
     std::fs::write(&file, format!("{file_key}\n")).unwrap();
     let cfg = PublisherConfig::from_lookup(env(&[
         url.clone(),
