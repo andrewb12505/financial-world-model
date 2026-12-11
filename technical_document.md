@@ -116,6 +116,12 @@ financial-world-model/
   - Transport errors, 5xx and 429 are retried with backoff; other statuses fail at once.
   - Plain HTTP only: the stack communicates inside its docker-compose network, so the engine is built without TLS. Authenticity comes from the signature and token.
   - Configuration is deployment, not world, so it comes from the environment: `FWM_EXCHANGE_INGEST_URL` (an `http://` URL; unset = publishing off), and `FWM_PUBLISH_TOKEN` and `FWM_PUBLISH_KEY` (≥ 32 bytes), each also readable from a docker secret via its `_FILE` form. Secrets are never logged.
+  - **The exchange's receiving side** (`exchange/src/ingest.ts`) is its own listener (port 8081), reachable only on the compose `internal` network and never published. It reads the same secret pair. In order, it checks:
+    1. token and signature on the raw body (401);
+    2. strict schema: unknown fields rejected, URLs on reserved `.example` hosts only (400);
+    3. each `html_sha256`, and that nothing is published after `as_of` (422);
+    4. sequence: a repeat of an accepted sequence with an identical body is acknowledged as a duplicate; a different body, a gap, or a reused URL is a conflict (409). A rejected batch changes nothing.
+  - Early variant: the exchange keeps documents in memory, so a restart empties it; persistence comes with the run archive (§9). Until the simulation loop exists, the engine binary emits `[starter] rounds` of starter events at startup (`world.toml`), pushes them and exits.
 - Whether the agent's orders flow back into the engine and move prices is **open** (§13). It needs an inbound path, which would change §6.
 
 ### 3.2 Access model: what the agent can read, write and know
@@ -130,6 +136,7 @@ financial-world-model/
 
 - Everything the agent shouldn't adjust is read-only, at the API as well: no `PUT`/`POST`/`DELETE` anywhere except the agent's own orders.
 - The agent is told about exactly three things: the fetch tool, the search tool, and the REST endpoints for public market data and its own portfolio. Nothing else is listed or documented to it.
+- **Operator pages so far** (`exchange/src/admin.ts`, port 8080, published on the host's loopback only): `/` is the admin index and links every admin page; `/artifacts` lists every published document; `/artifacts/<id>` shows one. Their authentication is not built yet; until it is, the separate listener and the loopback-only publish are the boundary, and no agent-facing surface may be added before it lands.
 - **Enforcement never relies on the agent not knowing** (§6):
   - operator routes sit on a separate listener and require separate credentials;
   - agent credentials are scoped to public data and the agent's own portfolio;
@@ -339,7 +346,7 @@ Rails only link the same outlet's earlier articles about other events, `as_of`-g
 This is a private simulator, but security is first-class: process parity with real practice is the point. The operator owns the host, so containers provide isolation and discipline, not absolute tamper-resistance.
 
 **Engine**
-- Distroless image: static Rust binary, no shell, non-root.
+- Distroless image (`engine/Dockerfile`): Rust binary, no shell, non-root.
 - Zero published ports and no inbound listener. It pushes outbound to the exchange only.
 - Read-only config mount; pinned base-image digests.
 
@@ -348,7 +355,7 @@ This is a private simulator, but security is first-class: process parity with re
 - **The operator listener is separate**, on its own port with its own credentials. A test asserts that every operator route rejects agent credentials.
 - **The fetch path resolves mock-web hosts only.** A test asserts that the exchange hostname, localhost, IPs, real domains and `*.invalid` all fail with "could not resolve host". This closes the "guess the URL" route to operator data and the REST API.
 - JSON-schema validation on every route; parameterized SQL only; autoescaping on.
-- Simulated artifacts are a real stored-XSS surface and are never rendered as raw markup.
+- Simulated artifacts are a real stored-XSS surface. They are never interpolated into the exchange's own pages: listings escape every field, and an artifact is only ever served as a standalone document under a sandboxing CSP (opaque origin, no scripts, no network loads).
 - Secrets come from the environment or docker-secrets and are never logged. The exchange binds to localhost by default.
 - **Error responses respect design §2.5:** no stack trace or debug output may reveal internal state. A leak there is both a test-validity violation and a security bug.
 

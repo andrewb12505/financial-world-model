@@ -1,0 +1,4 @@
+# Build context for exchange/Dockerfile: sources and lockfile only.
+node_modules/
+dist/
+*.txt

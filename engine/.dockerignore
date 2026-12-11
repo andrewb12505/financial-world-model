@@ -1,0 +1,3 @@
+# Build context for engine/Dockerfile: sources only.
+target/
+*.txt
