@@ -49,6 +49,7 @@ pub mod public;
 pub mod publish;
 pub mod render;
 pub mod rng;
+pub mod run;
 pub mod sectors;
 pub mod tick;
 pub mod world;

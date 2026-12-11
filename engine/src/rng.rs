@@ -91,6 +91,10 @@ pub enum StreamDomain {
     /// redrawn identically for every report, so it is stable across quarters
     /// without being stored.
     Disclosure = 11,
+    /// Scaffold bar volumes ([`crate::market::scaffold_session_bar`]),
+    /// one stream per simulated session hour, addressed by its index since
+    /// day 0. Temporary: retired when real bar synthesis lands.
+    MarketScaffold = 12,
 }
 
 /// Derives every sub-stream of a world from its [`MasterSeed`].

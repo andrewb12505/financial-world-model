@@ -28,7 +28,7 @@ use crate::config::WorldConfig;
 use crate::corp::{CorpState, Filing, FiscalQuarter, ListingStatus, SectorState};
 use crate::events::{EventRecord, MediaItem};
 use crate::ids::{CorpId, SectorId, TickerId};
-use crate::market::{BARS_PER_SESSION, MarketState, TickerState};
+use crate::market::{BARS_PER_SESSION, MarketState, TickerState, scaffold_session_bar};
 use crate::politics::{CongressSeats, GovState, Party, PoliticsState, Poll};
 use crate::rng::{SeedTree, SimRng, StreamDomain};
 use crate::sectors::{SectorAssignment, SectorMethod, assign_sectors};
@@ -165,13 +165,29 @@ impl World {
 
     /// Advance one tick: the clock moves to the next top of the hour.
     ///
-    /// **Copy-forward for now:** every other part of the state carries over
-    /// unchanged, so the next tick's state is the previous one at a later
-    /// time. Simulation steps (prices, events, sessions and `round`) slot in
-    /// here as they are built. Use [`crate::tick::TickChain::step`] to also
-    /// record the tick.
+    /// On a regular-session hour (a bar closes now, see
+    /// [`SimTime::market_slot`]) the market takes its **scaffold** step
+    /// ([`crate::market::scaffold_session_bar`]): flat prices copied from the
+    /// last baseline row, seeded volumes. The closing bar ends the session,
+    /// so `round` moves to the next one. Overnight, on weekends and holidays
+    /// the state carries over unchanged apart from the clock.
+    ///
+    /// Events are not generated here; the run loop ([`crate::run`]) emits
+    /// them after the clock moves. Use [`crate::tick::TickChain::step`] to
+    /// also record the tick.
     pub fn advance_tick(&mut self) {
-        self.state.now = self.state.now.next_hour();
+        let now = self.state.now.next_hour();
+        self.state.now = now;
+        if let Some(slot) = now.market_slot() {
+            // Session hours since day 0: completed sessions × bars + slot.
+            let hour = (self.state.round - 1) * BARS_PER_SESSION as u64 + slot as u64;
+            let entity = u32::try_from(hour).unwrap_or(u32::MAX);
+            let mut rng = self.seeds.stream(StreamDomain::MarketScaffold, entity);
+            scaffold_session_bar(&mut self.state.market, &self.baseline, now, slot, &mut rng);
+            if slot + 1 == BARS_PER_SESSION {
+                self.state.round += 1;
+            }
+        }
     }
 
     /// Mutable access for simulation steps (and tests). Hidden state stays

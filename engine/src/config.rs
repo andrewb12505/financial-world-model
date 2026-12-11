@@ -10,6 +10,7 @@
 //! config precisely so they can be tuned without code changes.
 
 use crate::calibration::CalibrationParams;
+use crate::events::EventKind;
 use crate::private::PrivateParams;
 use crate::rng::MasterSeed;
 use crate::sectors::SectorParams;
@@ -62,39 +63,49 @@ pub struct WorldConfig {
     #[serde(default)]
     pub government: GovernmentInit,
     #[serde(default)]
-    pub starter: StarterParams,
+    pub scaffold: ScaffoldParams,
     #[serde(default)]
     pub run: RunParams,
 }
 
-/// How long the engine binary runs.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// How long a run lasts. The clock ticks hourly (see [`crate::tick`]); the
+/// deadline is counted in **calendar days**.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct RunParams {
-    /// Ticks to advance after initialization; one tick is one simulated
-    /// hour (see [`crate::tick`]). 0 = initialize, publish and stop.
-    pub ticks: u32,
+    /// The run ends at the 16:00 ET close `days` calendar days after day 0
+    /// (see [`crate::run::deadline`]): with day 0 = 2026-12-09, `365` ends at
+    /// the 2027-12-09 close. A stop signal ends it earlier, on a whole tick.
+    pub days: u32,
 }
 
 impl RunParams {
-    /// Upper bound on `ticks`: a little over ten simulated years of hours,
-    /// the long-run length (docs/technical.md §11.2).
-    pub const MAX_TICKS: u32 = 100_000;
+    /// Upper bound on `days`: ten calendar years from day 0 (including the
+    /// leap days of 2028, 2032 and 2036), the long-run length
+    /// (docs/technical.md §11.2).
+    pub const MAX_DAYS: u32 = 3653;
 }
 
-/// Starter events emitted at startup. Temporary scaffolding: until the
-/// simulation loop exists, this is how a run produces documents to publish.
+impl Default for RunParams {
+    fn default() -> Self {
+        Self { days: 1 }
+    }
+}
+
+/// Scaffold event generation. Temporary: the real event system will weigh
+/// whether, when and what fires; until then the run loop emits a fixed
+/// number of events every tick, cycling through every kind
+/// ([`crate::run`]).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
-pub struct StarterParams {
-    /// Rounds of every starter kind (see
-    /// [`crate::newsroom::Newsroom::emit_starter_rounds`]); 0 = none.
-    pub rounds: u32,
+pub struct ScaffoldParams {
+    /// Events emitted at every tick; 0 = none.
+    pub events_per_tick: u32,
 }
 
-impl StarterParams {
-    /// Upper bound on `rounds`, keeping startup output reviewable.
-    pub const MAX_ROUNDS: u32 = 50;
+impl ScaffoldParams {
+    /// Upper bound on `events_per_tick`: one of each event kind.
+    pub const MAX_EVENTS_PER_TICK: u32 = EventKind::ALL.len() as u32;
 }
 
 fn default_templates_dir() -> PathBuf {
@@ -237,11 +248,17 @@ impl WorldConfig {
         self.calibration.validate().map_err(ConfigError::Invalid)?;
         self.sectors.validate().map_err(ConfigError::Invalid)?;
         self.private.validate().map_err(ConfigError::Invalid)?;
-        if self.starter.rounds > StarterParams::MAX_ROUNDS {
-            return bad("starter.rounds must be at most 50");
+        if self.scaffold.events_per_tick > ScaffoldParams::MAX_EVENTS_PER_TICK {
+            return Err(ConfigError::Invalid(format!(
+                "scaffold.events_per_tick must be at most {}",
+                ScaffoldParams::MAX_EVENTS_PER_TICK
+            )));
         }
-        if self.run.ticks > RunParams::MAX_TICKS {
-            return bad("run.ticks must be at most 100000");
+        if !(1..=RunParams::MAX_DAYS).contains(&self.run.days) {
+            return Err(ConfigError::Invalid(format!(
+                "run.days must be between 1 and {}",
+                RunParams::MAX_DAYS
+            )));
         }
         if !(self.corporate.public_daily_turnover > 0.0
             && self.corporate.public_daily_turnover <= 1.0)
@@ -342,14 +359,17 @@ mod tests {
         cfg.government.corp_tax_rate = 1.5;
         assert!(cfg.validate().is_err());
         cfg.government.corp_tax_rate = 0.21;
-        cfg.starter.rounds = StarterParams::MAX_ROUNDS;
+        assert_eq!(cfg.run.days, 1, "an omitted [run] runs one day");
+        cfg.scaffold.events_per_tick = ScaffoldParams::MAX_EVENTS_PER_TICK;
         assert!(cfg.validate().is_ok());
-        cfg.starter.rounds += 1;
+        cfg.scaffold.events_per_tick += 1;
         assert!(cfg.validate().is_err());
-        cfg.starter.rounds = 0;
-        cfg.run.ticks = RunParams::MAX_TICKS;
+        cfg.scaffold.events_per_tick = 0;
+        cfg.run.days = RunParams::MAX_DAYS;
         assert!(cfg.validate().is_ok());
-        cfg.run.ticks += 1;
+        cfg.run.days += 1;
         assert!(cfg.validate().is_err());
+        cfg.run.days = 0;
+        assert!(cfg.validate().is_err(), "a run always has a deadline");
     }
 }

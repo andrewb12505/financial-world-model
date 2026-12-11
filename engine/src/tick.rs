@@ -95,7 +95,26 @@ impl TickChain {
 
     /// Advance `world` by one tick and record it.
     pub fn step(&mut self, world: &mut World) -> Result<TickRecord, WorldError> {
+        self.step_with(world, |_| Ok::<_, WorldError>(()))
+            .map(|(record, ())| record)
+    }
+
+    /// Advance `world` by one tick, run `work` on it at the new time (e.g.
+    /// emit the tick's events), then record it. The record's fingerprint
+    /// covers everything `work` did, so a tick's events belong to that
+    /// tick's state. If `work` fails, nothing is recorded.
+    pub fn step_with<T, E: From<WorldError>>(
+        &mut self,
+        world: &mut World,
+        work: impl FnOnce(&mut World) -> Result<T, E>,
+    ) -> Result<(TickRecord, T), E> {
         world.advance_tick();
+        let out = work(world)?;
+        let record = self.record(world)?;
+        Ok((record, out))
+    }
+
+    fn record(&mut self, world: &World) -> Result<TickRecord, WorldError> {
         let state = world.fingerprint()?;
         let record = TickRecord {
             tick: self.head.tick + 1,
