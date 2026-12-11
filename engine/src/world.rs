@@ -163,6 +163,17 @@ impl World {
         &self.state
     }
 
+    /// Advance one tick: the clock moves to the next top of the hour.
+    ///
+    /// **Copy-forward for now:** every other part of the state carries over
+    /// unchanged, so the next tick's state is the previous one at a later
+    /// time. Simulation steps (prices, events, sessions and `round`) slot in
+    /// here as they are built. Use [`crate::tick::TickChain::step`] to also
+    /// record the tick.
+    pub fn advance_tick(&mut self) {
+        self.state.now = self.state.now.next_hour();
+    }
+
     /// Mutable access for simulation steps (and tests). Hidden state stays
     /// inside the engine either way; publication goes only through
     /// [`crate::public`].

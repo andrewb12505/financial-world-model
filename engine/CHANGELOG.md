@@ -10,6 +10,15 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Ticks (`tick`): one tick is one simulated hour. `World::advance_tick`
+  moves the clock and, for now, carries the rest of the state forward
+  unchanged. `TickChain` records each tick's state fingerprint and a hash
+  chain over them (golden-tested in `tests/ticks.rs`).
+- `[run] ticks` in `world.toml` (at most 100,000; `config/world.toml` sets
+  40): the engine binary advances that many ticks after initializing and
+  publishes after each one, `as_of` the tick's time, so documents reach the
+  exchange when their publication time arrives instead of all at once. It
+  logs every tick and ends with a run summary including the chain head.
 - `[starter] rounds` in `world.toml` (temporary scaffolding until the
   simulation loop exists): the engine binary emits that many rounds of
   starter events at startup (`Newsroom::emit_starter_rounds`, shared with
