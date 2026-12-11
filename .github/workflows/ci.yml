@@ -45,7 +45,7 @@ jobs:
         run: npm test
 
   harness:
-    name: harness (packaging smoke)
+    name: harness (lint, format, types, smoke)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -57,5 +57,33 @@ jobs:
           enable-cache: true
       - name: install (frozen lockfile — reproducible)
         run: uv sync --frozen
+      - name: lint
+        run: uv run ruff check
+      - name: format
+        run: uv run ruff format --check
+      - name: types
+        run: uv run mypy scripts
+      - name: compile smoke
+        run: uv run python -m compileall -q scripts
+
+  benchmark:
+    name: benchmark (lint, format, types, smoke)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: benchmark
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: install (frozen lockfile — reproducible)
+        run: uv sync --frozen
+      - name: lint
+        run: uv run ruff check
+      - name: format
+        run: uv run ruff format --check
+      - name: types
+        run: uv run mypy scripts
       - name: compile smoke
         run: uv run python -m compileall -q scripts
