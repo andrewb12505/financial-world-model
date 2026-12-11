@@ -1,5 +1,5 @@
-//! The newsroom: starter events, the documents their sources publish, and
-//! the journalism that covers them.
+//! The newsroom: events, the documents their sources publish, and the
+//! journalism that covers them.
 //!
 //! [`Newsroom::emit`] generates one event of an [`EventKind`] at a given
 //! time and publishes everything the public would see about it:
@@ -12,13 +12,19 @@
 //!    ("about $11 billion", "rose about 5%"; see [`approx`]) and sit inside
 //!    the outlet's page clutter (see [`sites`]).
 //!
-//! | kind | primary sources (site) | coverage |
+//! | kind | primary sources (site) | tier |
 //! |---|---|---|
-//! | earnings report | press release (company IR site); Form 10-Q (securities registry) | 1–3 outlets |
-//! | corporate tax change | public law text and roll call (legislative record) | 2–4 outlets |
-//! | contract award | award announcement (procurement site) | 1–2 outlets |
-//! | poll release | topline release (pollster site) | 2–3 outlets |
-//! | sector demand shift | data release (industry statistics bureau) | 1–2 outlets |
+//! | earnings notice | date announcement press release (company IR site) | Routine |
+//! | earnings report | press release (company IR site); Form 10-Q (securities registry) | by company size |
+//! | corporate tax change | public law text and roll call (legislative record) | Major |
+//! | contract award | award announcement (procurement site) | Notable |
+//! | poll release | topline release (pollster site) | Notable |
+//! | sector demand shift | data release (industry statistics bureau) | Notable |
+//!
+//! The event's [`Tier`] sets its coverage: Routine gets no outlets, Notable
+//! 1–2, Major 2–4. An earnings report is Major for the largest 2% of public
+//! companies, Notable for the top 15%, Routine otherwise; every company still
+//! files. Earnings notices never get coverage.
 //!
 //! Everything is rendered before anything changes, so a template error
 //! leaves the world untouched. The pages become [`MediaItem`]s; the public
@@ -27,7 +33,7 @@
 //!
 //! # Honest, unbiased content
 //!
-//! Every starter publication is labelled [`EpistemicLabel::TruthUnbiased`]
+//! Every publication is labelled [`EpistemicLabel::TruthUnbiased`]
 //! with `bias_axis = 0`:
 //!
 //! - Exact figures are the figures in hidden state after the event, rounded
@@ -84,7 +90,7 @@ pub mod sites;
 use crate::clock::{SimTime, TradingDay};
 use crate::corp::Filing;
 use crate::events::{
-    EpistemicLabel, EventKind, EventRecord, EventTarget, MediaChannel, MediaItem, TemplateId,
+    EpistemicLabel, EventKind, EventRecord, EventTarget, MediaChannel, MediaItem, TemplateId, Tier,
 };
 use crate::ids::{CorpId, EventId, MediaId, SectorId};
 use crate::politics::{Contract, Poll};
@@ -165,6 +171,7 @@ pub fn officials(kind: EventKind) -> &'static [Official] {
         Host::Fixed("procurement.gov.example"),
     )];
     const POLL: [Official; 1] = [o(OfficialFiling, "topline", "pollster", POLLSTER)];
+    const NOTICE: [Official; 1] = [o(CorporatePR, "press_release", "investor_relations", IR)];
     const SECTOR: [Official; 1] = [o(
         OfficialFiling,
         "data_release",
@@ -177,17 +184,7 @@ pub fn officials(kind: EventKind) -> &'static [Official] {
         EventKind::ContractAward => &CONTRACT,
         EventKind::PollRelease => &POLL,
         EventKind::SectorDemandShift => &SECTOR,
-    }
-}
-
-/// How many outlets cover `kind`, inclusive.
-pub fn coverage(kind: EventKind) -> (usize, usize) {
-    match kind {
-        EventKind::EarningsReport => (1, 3),
-        EventKind::CorporateTaxChange => (2, 4),
-        EventKind::ContractAward => (1, 2),
-        EventKind::PollRelease => (2, 3),
-        EventKind::SectorDemandShift => (1, 2),
+        EventKind::EarningsNotice => &NOTICE,
     }
 }
 
@@ -278,6 +275,9 @@ impl Newsroom {
                 require(body_template(o.channel, kind, o.name))?;
                 require(site_template(o.site))?;
             }
+            if !kind.has_coverage() {
+                continue;
+            }
             let found = under(&renderer, &news_prefix(kind));
             if found.is_empty() {
                 return Err(NewsroomError::NoVariants(news_prefix(kind)));
@@ -339,12 +339,26 @@ impl Newsroom {
 
     /// Generate one `kind` event at `at`, publish its primary sources at the
     /// same time and its coverage after each outlet's lag, and apply it to
-    /// the world. Returns the new event's id.
+    /// the world. Returns the new event's id. The kind picks its own subject
+    /// (for earnings: the company with the earliest scheduled report); see
+    /// [`Newsroom::emit_for`] to name one.
     pub fn emit(
         &self,
         world: &mut World,
         kind: EventKind,
         at: SimTime,
+    ) -> Result<EventId, NewsroomError> {
+        self.emit_for(world, kind, at, None)
+    }
+
+    /// [`Newsroom::emit`] about a given company, for company kinds
+    /// (earnings reports and notices); other kinds ignore `subject`.
+    pub fn emit_for(
+        &self,
+        world: &mut World,
+        kind: EventKind,
+        at: SimTime,
+        subject: Option<CorpId>,
     ) -> Result<EventId, NewsroomError> {
         let now = world.state().now;
         if at < now {
@@ -362,7 +376,15 @@ impl Newsroom {
                 kind,
                 event_id,
                 at,
-                kinds::earnings_report(w, rng, at, &self.risk_factors),
+                kinds::earnings_report(w, rng, at, &self.risk_factors, subject),
+                m,
+            )?,
+            EventKind::EarningsNotice => self.publish(
+                w,
+                kind,
+                event_id,
+                at,
+                kinds::earnings_notice(w, at, subject),
                 m,
             )?,
             EventKind::CorporateTaxChange => {
@@ -394,13 +416,16 @@ impl Newsroom {
             target: plan.target,
             name: plan.name,
             occurred_at: at,
+            tier: plan.tier,
             true_drift_impulse: plan.impulse,
             vol_multiplier: plan.vol_multiplier,
             decay_half_life_hours: plan.half_life_hours,
         });
+        state.next_event_id += 1;
         for doc in docs {
-            state.media.push(MediaItem {
-                media_id: MediaId(state.next_media_id),
+            let media_id = MediaId(world.state().next_media_id);
+            world.push_media(MediaItem {
+                media_id,
                 event_id,
                 channel: doc.channel,
                 template_id: doc.template_id,
@@ -409,12 +434,13 @@ impl Newsroom {
                 subjects: plan.subjects.clone(),
                 outlet: doc.site.to_owned(),
                 url: doc.url,
-                html: doc.html,
+                title: doc.title,
+                html_sha256: crate::public::sha256_hex(doc.html.as_bytes()),
+                html: Some(doc.html),
                 published_at: doc.published_at,
             });
-            state.next_media_id += 1;
+            world.state_mut().next_media_id += 1;
         }
-        state.next_event_id += 1;
         Ok(event_id)
     }
 
@@ -446,8 +472,12 @@ impl Newsroom {
             })
             .collect::<Result<_, NewsroomError>>()?;
 
-        let (lo, hi) = coverage(kind);
-        let n = rng.random_range(lo..=hi).min(OUTLETS.len());
+        let (lo, hi) = story.plan.tier.outlets();
+        let n = if hi == 0 || !kind.has_coverage() {
+            0
+        } else {
+            rng.random_range(lo..=hi).min(OUTLETS.len())
+        };
         let mut stories: Vec<Spec> = vec![];
         for i in sites::sample(rng, OUTLETS.len(), n) {
             let outlet = &OUTLETS[i];
@@ -490,9 +520,9 @@ impl Newsroom {
         let all = self.variants(kind);
         let day = at.utc_date();
         let own_used = |t: &TemplateId| {
-            world.state().media.iter().any(|m| {
-                m.outlet == outlet.slug && &m.template_id == t && m.published_at.utc_date() == day
-            })
+            world
+                .outlet_articles(outlet.slug)
+                .any(|m| &m.template_id == t && m.published_at.utc_date() == day)
         };
         let in_batch = |t: &TemplateId| batch.iter().any(|s| &s.body == t);
         let tiers: [Vec<&TemplateId>; 2] = [
@@ -546,18 +576,18 @@ impl Newsroom {
             &sites::article_path(section, &published.path, &title),
             |p| {
                 let url = format!("{origin}{p}");
-                world.state().media.iter().any(|m| m.url == url)
-                    || batch.iter().any(|d| d.url == url)
+                world.has_url(&url) || batch.iter().any(|d| d.url == url)
             },
         );
         let url = format!("{origin}{path}");
+        let page_title = title.clone();
         let fluff = spec.outlet.map(|o| {
             sites::fluff(
                 rng,
                 o,
                 event_id,
                 spec.published_at,
-                &world.state().media,
+                world.outlet_articles(o.slug),
                 &self.ads,
                 &body,
             )
@@ -584,6 +614,7 @@ impl Newsroom {
             site: spec.site,
             published_at: spec.published_at,
             url,
+            title: page_title,
             html,
         })
     }
@@ -607,6 +638,8 @@ struct Doc {
     site: &'static str,
     published_at: SimTime,
     url: String,
+    /// The body's `<h1>`, escaped.
+    title: String,
     html: String,
 }
 
@@ -660,6 +693,8 @@ pub(crate) struct Story<F> {
 pub(crate) struct Plan {
     target: EventTarget,
     name: String,
+    /// How much coverage the event draws.
+    tier: Tier,
     impulse: f64,
     vol_multiplier: f64,
     half_life_hours: f64,
@@ -673,6 +708,10 @@ pub(crate) enum Effect {
         corp: CorpId,
         filing: Filing,
         next_earnings_day: TradingDay,
+    },
+    /// A company announced its next report date.
+    EarningsNotice {
+        corp: CorpId,
     },
     TaxRate(f64),
     Contract(Contract),
@@ -695,6 +734,12 @@ impl Effect {
                     c.cash_reserve = filing.cash_reserve;
                     c.last_filing = Some(filing);
                     c.next_earnings_day = Some(next_earnings_day);
+                    c.earnings_announced = false;
+                }
+            }
+            Effect::EarningsNotice { corp } => {
+                if let Some(c) = s.corps.get_mut(corp.0 as usize) {
+                    c.earnings_announced = true;
                 }
             }
             Effect::TaxRate(rate) => s.gov.corp_tax_rate = rate,

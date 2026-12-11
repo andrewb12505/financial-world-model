@@ -13,6 +13,14 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- engine: an event scheduler replaces scaffold events. Every public
+  company reports earnings every 63 sessions, after a date notice; other
+  kinds fire as Poisson draws weighted by hour of day. Events carry a tier
+  (Routine, Notable, Major) that sets their news coverage. Released pages
+  drop their HTML, so memory and per-tick time stay flat
+  (`config/world.toml` 0.3.0).
+- docs: `docs/simulation-math.md`, a living reference for the engine's
+  equations.
 - engine: runs tick by tick until a deadline counted in calendar days
   (`[run] days`) or a stop signal, logging every tick, with scaffold
   market bars and one scaffold event per tick (`config/world.toml` 0.2.0).

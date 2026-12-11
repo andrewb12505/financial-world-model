@@ -188,6 +188,9 @@ pub struct CorpState {
     /// Scheduled session of the next quarterly report (`None` for private
     /// firms, which never report).
     pub next_earnings_day: Option<TradingDay>,
+    /// Whether the date of the next report has been announced (an
+    /// [`crate::events::EventKind::EarningsNotice`]). Reset by each report.
+    pub earnings_announced: bool,
     /// Most recent quarterly filing, if any (always `None` for private
     /// firms).
     pub last_filing: Option<Filing>,

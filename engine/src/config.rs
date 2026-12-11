@@ -10,9 +10,9 @@
 //! config precisely so they can be tuned without code changes.
 
 use crate::calibration::CalibrationParams;
-use crate::events::EventKind;
 use crate::private::PrivateParams;
 use crate::rng::MasterSeed;
+use crate::schedule::EventParams;
 use crate::sectors::SectorParams;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -62,8 +62,10 @@ pub struct WorldConfig {
     pub politics: PoliticsInit,
     #[serde(default)]
     pub government: GovernmentInit,
+    /// Event cadence: earnings schedule and the rates of unscheduled kinds
+    /// (see [`crate::schedule`]).
     #[serde(default)]
-    pub scaffold: ScaffoldParams,
+    pub events: EventParams,
     #[serde(default)]
     pub run: RunParams,
 }
@@ -90,22 +92,6 @@ impl Default for RunParams {
     fn default() -> Self {
         Self { days: 1 }
     }
-}
-
-/// Scaffold event generation. Temporary: the real event system will weigh
-/// whether, when and what fires; until then the run loop emits a fixed
-/// number of events every tick, cycling through every kind
-/// ([`crate::run`]).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct ScaffoldParams {
-    /// Events emitted at every tick; 0 = none.
-    pub events_per_tick: u32,
-}
-
-impl ScaffoldParams {
-    /// Upper bound on `events_per_tick`: one of each event kind.
-    pub const MAX_EVENTS_PER_TICK: u32 = EventKind::ALL.len() as u32;
 }
 
 fn default_templates_dir() -> PathBuf {
@@ -248,12 +234,7 @@ impl WorldConfig {
         self.calibration.validate().map_err(ConfigError::Invalid)?;
         self.sectors.validate().map_err(ConfigError::Invalid)?;
         self.private.validate().map_err(ConfigError::Invalid)?;
-        if self.scaffold.events_per_tick > ScaffoldParams::MAX_EVENTS_PER_TICK {
-            return Err(ConfigError::Invalid(format!(
-                "scaffold.events_per_tick must be at most {}",
-                ScaffoldParams::MAX_EVENTS_PER_TICK
-            )));
-        }
+        self.events.validate().map_err(ConfigError::Invalid)?;
         if !(1..=RunParams::MAX_DAYS).contains(&self.run.days) {
             return Err(ConfigError::Invalid(format!(
                 "run.days must be between 1 and {}",
@@ -360,11 +341,9 @@ mod tests {
         assert!(cfg.validate().is_err());
         cfg.government.corp_tax_rate = 0.21;
         assert_eq!(cfg.run.days, 1, "an omitted [run] runs one day");
-        cfg.scaffold.events_per_tick = ScaffoldParams::MAX_EVENTS_PER_TICK;
-        assert!(cfg.validate().is_ok());
-        cfg.scaffold.events_per_tick += 1;
+        cfg.events.poll_release.per_day = -1.0;
         assert!(cfg.validate().is_err());
-        cfg.scaffold.events_per_tick = 0;
+        cfg.events.poll_release.per_day = 0.4;
         cfg.run.days = RunParams::MAX_DAYS;
         assert!(cfg.validate().is_ok());
         cfg.run.days += 1;

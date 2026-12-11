@@ -21,10 +21,11 @@ use super::sites::sample;
 use super::{Effect, Plan, QUARTER_SESSIONS, Story};
 use crate::clock::{SimTime, TradingDay};
 use crate::corp::{CorpState, Filing, ListingStatus, income, next_period_end, period_end_before};
-use crate::events::{EventKind, EventTarget};
+use crate::events::{EventKind, EventTarget, Tier};
 use crate::ids::{ContractId, CorpId, SectorId};
 use crate::politics::{Contract, Party, Poll};
 use crate::rng::{SimRng, StreamDomain};
+use crate::schedule::{AFTER_CLOSE_HOUR, earnings_habit};
 use crate::world::{World, WorldState};
 use rand::RngExt;
 use rand_distr::{Distribution, StandardNormal};
@@ -258,19 +259,58 @@ fn risk_factors(world: &World, corp: CorpId, pool: &[String]) -> Vec<String> {
     picks.into_iter().map(|i| pool[i].clone()).collect()
 }
 
+/// A listed company with a scheduled report: `subject` if given, else the
+/// one reporting soonest.
+fn reporting(s: &WorldState, subject: Option<CorpId>) -> Option<(TradingDay, &CorpState)> {
+    let mut listed = s
+        .corps
+        .iter()
+        .filter(|c| c.listing_status == ListingStatus::Public)
+        .filter_map(|c| Some((c.next_earnings_day?, c)));
+    match subject {
+        Some(id) => listed.find(|(_, c)| c.corp_id == id),
+        None => listed.min_by_key(|(day, c)| (*day, c.corp_id)),
+    }
+}
+
+/// How much coverage `corp`'s results draw: by its size rank among public
+/// companies (`[events.earnings]` `major_fraction`, `notable_fraction`).
+pub(crate) fn earnings_tier(world: &World, corp: CorpId) -> Tier {
+    let s = world.state();
+    let Some(me) = s.corps.get(corp.0 as usize) else {
+        return Tier::Routine;
+    };
+    let public = s
+        .corps
+        .iter()
+        .filter(|c| c.listing_status == ListingStatus::Public);
+    let (mut n, mut larger) = (0usize, 0usize);
+    for c in public {
+        n += 1;
+        if (c.net_worth, std::cmp::Reverse(c.corp_id)) > (me.net_worth, std::cmp::Reverse(corp)) {
+            larger += 1;
+        }
+    }
+    let rank = larger as f64 / n.max(1) as f64;
+    let p = &world.config().events.earnings;
+    if rank < p.major_fraction {
+        Tier::Major
+    } else if rank < p.notable_fraction {
+        Tier::Notable
+    } else {
+        Tier::Routine
+    }
+}
+
 pub(super) fn earnings_report(
     world: &World,
     rng: &mut SimRng,
     at: SimTime,
     risk_pool: &[String],
+    subject: Option<CorpId>,
 ) -> Option<Story<EarningsFacts>> {
     let s = world.state();
-    let (due, corp) = s
-        .corps
-        .iter()
-        .filter(|c| c.listing_status == ListingStatus::Public)
-        .filter_map(|c| Some((c.next_earnings_day?, c)))
-        .min_by_key(|(day, c)| (*day, c.corp_id))?;
+    let (due, corp) = reporting(s, subject)?;
     let prior = corp.last_filing.as_ref()?;
     let symbol = symbol_of(s, corp)?;
     let sector = sector_name(s, corp.sector_id)?;
@@ -366,6 +406,7 @@ pub(super) fn earnings_report(
     };
     Some(Story {
         plan: Plan {
+            tier: earnings_tier(world, corp.corp_id),
             target: EventTarget::Corp(corp.corp_id),
             name: format!(
                 "earnings_report {symbol} {}Q{}",
@@ -473,6 +514,7 @@ pub(super) fn tax_change(world: &World, rng: &mut SimRng, at: SimTime) -> Option
     };
     Some(Story {
         plan: Plan {
+            tier: Tier::Major,
             target: EventTarget::Market,
             name: format!("corporate_tax_change {old:.4} -> {new:.4}"),
             impulse: -TAX_SENSITIVITY * (new - old),
@@ -615,6 +657,7 @@ pub(super) fn contract_award(
     };
     Some(Story {
         plan: Plan {
+            tier: Tier::Notable,
             target: EventTarget::Corp(corp.corp_id),
             name: format!(
                 "contract_award {} {value:.0}",
@@ -739,6 +782,7 @@ pub(super) fn poll_release(
     };
     Some(Story {
         plan: Plan {
+            tier: Tier::Notable,
             target: EventTarget::Market,
             name: format!("poll_release n={n} lean={lean:+.4}"),
             impulse: 0.0,
@@ -830,6 +874,7 @@ pub(super) fn sector_demand_shift(
     };
     Some(Story {
         plan: Plan {
+            tier: Tier::Notable,
             target: EventTarget::Sector(sector.sector_id),
             name: format!("sector_demand_shift {} {delta:+.4}", sector.name),
             impulse: SECTOR_SENSITIVITY * (1.0 + delta).ln(),
@@ -842,6 +887,91 @@ pub(super) fn sector_demand_shift(
             },
         },
         host_entity: None,
+        facts,
+    })
+}
+
+// --- earnings date notice --------------------------------------------------
+
+/// Facts of an earnings date announcement.
+#[derive(Clone, Debug, Serialize)]
+pub struct NoticeFacts {
+    pub company: String,
+    pub symbol: String,
+    pub exchange: &'static str,
+    pub sector: String,
+    pub quarter: u8,
+    pub quarter_word: &'static str,
+    pub year: i32,
+    /// The report date, `Tuesday, February 2, 2027`.
+    pub report_date: String,
+    /// `true`: before the market opens; `false`: after it closes.
+    pub premarket: bool,
+    /// The conference call's ET time, `8:30 a.m.` or `5:00 p.m.`.
+    pub call_time: String,
+    pub profile: Profile,
+}
+
+/// A company announces when it will report next. Its own scheduled
+/// report: the date is the session [`CorpState::next_earnings_day`] falls
+/// on, the timing its fixed habit ([`earnings_habit`]). No price effect.
+pub(super) fn earnings_notice(
+    world: &World,
+    at: SimTime,
+    subject: Option<CorpId>,
+) -> Option<Story<NoticeFacts>> {
+    let s = world.state();
+    let (due, corp) = match subject {
+        Some(_) => reporting(s, subject)?,
+        None => s
+            .corps
+            .iter()
+            .filter(|c| c.listing_status == ListingStatus::Public && !c.earnings_announced)
+            .filter_map(|c| Some((c.next_earnings_day?, c)))
+            .min_by_key(|(day, c)| (*day, c.corp_id))?,
+    };
+    let prior = corp.last_filing.as_ref()?;
+    let symbol = symbol_of(s, corp)?;
+    let sector = sector_name(s, corp.sector_id)?;
+    let date = world.calendar().date_of(due);
+    if date < at.et_date() {
+        return None;
+    }
+    let period = prior.period.next();
+    let habit = earnings_habit(world, corp.corp_id);
+    let call_time = if habit.report_hour() == AFTER_CLOSE_HOUR {
+        "5:00 p.m."
+    } else {
+        "8:30 a.m."
+    };
+    let facts = NoticeFacts {
+        company: corp.name.clone(),
+        symbol: symbol.to_string(),
+        exchange: "Nasdaq",
+        sector,
+        quarter: period.quarter,
+        quarter_word: QUARTER_WORDS[usize::from(period.quarter.clamp(1, 4)) - 1],
+        year: period.year,
+        report_date: format!("{}, {}", date.weekday().name(), date.long()),
+        premarket: habit.premarket,
+        call_time: call_time.to_owned(),
+        profile: profile::profile(world, corp.corp_id),
+    };
+    Some(Story {
+        plan: Plan {
+            tier: Tier::Routine,
+            target: EventTarget::Corp(corp.corp_id),
+            name: format!(
+                "earnings_notice {symbol} {}Q{}",
+                period.year, period.quarter
+            ),
+            impulse: 0.0,
+            vol_multiplier: 1.0,
+            half_life_hours: 1.0,
+            subjects: vec![corp.corp_id],
+            effect: Effect::EarningsNotice { corp: corp.corp_id },
+        },
+        host_entity: Some(symbol.to_string()),
         facts,
     })
 }

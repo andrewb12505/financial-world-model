@@ -1,4 +1,4 @@
-config_version = "0.2.0"
+config_version = "0.3.0"
 
 # World configuration — injected at startup, immutable for the life of a run.
 # Unknown keys are rejected. Omitted sections take the documented defaults in
@@ -69,11 +69,35 @@ headcount = 2200000
 workload_ratio_mean = 1.02
 workload_ratio_sd = 0.02
 
-# Scaffold events: the run loop emits this many events every tick, cycling
-# through every event kind. Temporary: the real event system will weigh
-# whether, when and what fires. 0 = none; at most 5 (one of each kind).
-[scaffold]
-events_per_tick = 1
+# Event cadence (engine/src/schedule.rs; the math is in
+# docs/simulation-math.md). Every public company reports every 63 sessions
+# on its own schedule and announces the date a few weeks ahead; the tier
+# (how much journalism an event draws) follows company size. The other kinds
+# are random: `per_day` is the expected count per session day, spread over
+# the day by a fixed hour-of-day profile; `off_day_factor` scales it on
+# weekends and market holidays. Starting values, to be tuned.
+[events.earnings]
+premarket_share = 0.5
+notice_sessions_min = 10
+notice_sessions_max = 20
+major_fraction = 0.02
+notable_fraction = 0.15
+
+[events.corporate_tax_change]
+per_day = 0.012
+off_day_factor = 0.0
+
+[events.contract_award]
+per_day = 1.0
+off_day_factor = 0.0
+
+[events.poll_release]
+per_day = 0.4
+off_day_factor = 0.3
+
+[events.sector_demand_shift]
+per_day = 0.6
+off_day_factor = 0.0
 
 # How long a run lasts, in calendar days. The clock ticks hourly from the
 # day 0 close (2026-12-09 16:00 ET); the run ends at the 16:00 ET close

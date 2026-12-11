@@ -10,6 +10,34 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Event scheduler (`schedule`) replaces scaffold events. Each tick it
+  decides which events are due:
+  - **Earnings:** every public company reports every 63 sessions from its
+    first earnings day, at a per-company habit hour (07:00 ET premarket or
+    17:00 ET after the close; stream `EarningsHabit`).
+  - **Date notices:** each report is announced at 08:00 ET 10–20 sessions
+    before it is due.
+  - **Backlog:** notices already inside their lead time at day 0 are
+    published at day 0's close, so notices run at a steady rate from the
+    first session.
+  - **Random kinds** (tax change, contract award, poll, sector shift) are
+    Poisson draws at `per_day × day factor × ET hour weight`, one stream
+    per (tick, kind) (stream `EventSchedule`).
+  - Rates are set in `[events.*]` in `world.toml`.
+- Event tiers (`events::Tier`: Routine, Notable, Major), recorded on each
+  `EventRecord`; the tier sets how many outlets cover the event (0, 1–2,
+  2–4). An earnings report's tier comes from the company's size rank among
+  public companies (`major_fraction` 0.02, `notable_fraction` 0.15).
+- `EventKind::EarningsNotice` and its official template
+  (`pr/corporate/earnings_notice/press_release.html.tera`): the report date,
+  premarket or after-close timing, and the conference-call time.
+  `CorpState::earnings_announced` tracks it for each cycle.
+- `"day"` log line per ET day: events by tier and kind, documents created
+  and released. The tick line lists events by kind and names Notable and
+  Major ones; `"run started"` reports the backlog.
+- `docs/simulation-math.md`: a living reference for the engine's equations
+  (calibration, initialization, scheduler rates, tiers, cadence, impulses).
+
 - Run loop (`run`): `Run` ticks the world until the `[run] days`
   deadline or a stop flag, whichever comes first. The deadline is counted
   in calendar days: the 16:00 ET close `days` days after day 0
@@ -162,6 +190,17 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Changed
 
+- Released pages drop their HTML: after a document is pushed,
+  `World::release_html` frees it, and `MediaItem` keeps only its `title` and
+  `html_sha256` (`html` is now `Option` and not serialized). The state
+  fingerprint folds the append-only event and media logs into cached,
+  chained digests, and URL and per-outlet indexes replace whole-log scans,
+  so memory and per-tick time stay flat over long runs.
+- `config/world.toml` is 0.3.0: `[scaffold]` is replaced by `[events.*]`.
+- Golden values updated (`GOLDEN_SEED_42`, `GOLDEN_EVENTS_SEED_42`, the tick
+  chain head, and a new 30-day run chain): the earnings notice kind and
+  tiers change the world state.
+
 - `[run] ticks` is replaced by `[run] days` (1–3653, default 1), and
   `[starter] rounds` by `[scaffold] events_per_tick` (0–5). The binary no
   longer emits starter events at startup; `Newsroom::emit_starter_rounds`
@@ -176,6 +215,9 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
   bit-exactly.
 
 ### Removed
+
+- `[scaffold] events_per_tick` and the scaffold event loop; the scheduler
+  replaces them.
 
 - `subtle` dependency. The engine is publish-only: it signs batches and
   never verifies a received secret, so it needs no constant-time compare

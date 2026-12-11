@@ -74,7 +74,7 @@ fn main() -> Result<()> {
         let mut files = vec![];
         for m in &pages {
             let file = format!("{:03}-{}-{}.html", m.media_id.0, e.kind.stem(), m.outlet);
-            std::fs::write(out.join(&file), &m.html)?;
+            std::fs::write(out.join(&file), m.html.as_deref().unwrap_or_default())?;
             files.push(serde_json::json!({
                 "file": file, "media_id": m.media_id, "channel": m.channel,
                 "outlet": m.outlet, "url": m.url, "template_id": m.template_id,

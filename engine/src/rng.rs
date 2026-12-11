@@ -95,6 +95,12 @@ pub enum StreamDomain {
     /// one stream per simulated session hour, addressed by its index since
     /// day 0. Temporary: retired when real bar synthesis lands.
     MarketScaffold = 12,
+    /// Per-tick draws of the random event kinds
+    /// ([`crate::schedule::due`]), one stream per (tick, kind).
+    EventSchedule = 13,
+    /// Per-company reporting habit ([`crate::schedule::earnings_habit`]):
+    /// report hour and notice lead. Stable for the run.
+    EarningsHabit = 14,
 }
 
 /// Derives every sub-stream of a world from its [`MasterSeed`].

@@ -232,12 +232,12 @@ pub fn article_path(section: &str, date_path: &str, headline: &str) -> String {
 /// outlet's journalism about *other* events, published at or before
 /// `at`, may appear in its rails.
 #[allow(clippy::too_many_arguments)]
-pub fn fluff(
+pub fn fluff<'a>(
     rng: &mut SimRng,
     outlet: &Outlet,
     event: EventId,
     at: SimTime,
-    published: &[MediaItem],
+    published: impl Iterator<Item = &'a MediaItem>,
     ad_pool: &[String],
     body: &str,
 ) -> Fluff {
@@ -251,7 +251,6 @@ pub fn fluff(
         .collect();
 
     let mut own: Vec<&MediaItem> = published
-        .iter()
         .filter(|m| {
             m.channel == MediaChannel::WireJournalism
                 && m.outlet == outlet.slug
@@ -261,7 +260,7 @@ pub fn fluff(
         .collect();
     own.sort_by_key(|m| std::cmp::Reverse((m.published_at, m.media_id)));
     let link = |m: &MediaItem| {
-        let headline = headline(&m.html).unwrap_or_default();
+        let headline = m.title.clone();
         let d = super::format::dateline(m.published_at);
         Link {
             href: article_path("news", &d.path, &headline),

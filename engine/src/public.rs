@@ -177,20 +177,24 @@ pub fn market_snapshot(world: &World, as_of: SimTime) -> MarketSnapshot {
     MarketSnapshot { as_of, quotes }
 }
 
-/// Documents published at or before `as_of`, in publication order.
+/// Documents published at or before `as_of` whose HTML the engine still
+/// holds, in publication order. Once a page has been released
+/// ([`World::release_html`]) the exchange has it and it is no longer
+/// listed here.
 pub fn documents(world: &World, as_of: SimTime) -> Vec<PublishedDocument> {
     let mut docs: Vec<PublishedDocument> = world
-        .state()
-        .media
+        .held_media()
         .iter()
         .filter(|m| m.published_at <= as_of)
-        .map(|m| PublishedDocument {
-            document_id: m.media_id,
-            url: m.url.clone(),
-            channel: m.channel,
-            published_at: m.published_at,
-            html: m.html.clone(),
-            html_sha256: sha256_hex(m.html.as_bytes()),
+        .filter_map(|m| {
+            Some(PublishedDocument {
+                document_id: m.media_id,
+                url: m.url.clone(),
+                channel: m.channel,
+                published_at: m.published_at,
+                html: m.html.clone()?,
+                html_sha256: m.html_sha256.clone(),
+            })
         })
         .collect();
     docs.sort_by_key(|d| (d.published_at, d.document_id));

@@ -14,8 +14,7 @@ use engine::events::{EpistemicLabel, EventKind, EventTarget, MediaChannel, Media
 use engine::ids::EventId;
 use engine::newsroom::sites::OUTLETS;
 use engine::newsroom::{
-    ADS_PREFIX, Newsroom, NewsroomError, body_template, coverage, news_prefix, officials,
-    site_template,
+    ADS_PREFIX, Newsroom, NewsroomError, body_template, news_prefix, officials, site_template,
 };
 use engine::public;
 use engine::render::Renderer;
@@ -241,10 +240,14 @@ fn the_corpus_covers_every_kind() {
             assert!(n.renderer().has(&body_template(o.channel, kind, o.name)));
             assert!(n.renderer().has(&site_template(o.site)));
         }
-        assert!(
-            n.variants(kind).len() >= 2,
-            "{kind:?} needs at least two article variants"
-        );
+        if kind.has_coverage() {
+            assert!(
+                n.variants(kind).len() >= 2,
+                "{kind:?} needs at least two article variants"
+            );
+        } else {
+            assert!(n.variants(kind).is_empty(), "{kind:?} is never covered");
+        }
     }
     for o in OUTLETS {
         assert!(n.renderer().has(&site_template(o.slug)));
@@ -298,7 +301,7 @@ fn every_kind_publishes_its_sources_then_coverage() {
         n.emit(&mut w, kind, hours_after(t0, i as i64 + 1)).unwrap();
     }
     let s = w.state();
-    assert_eq!(s.events.len(), 5);
+    assert_eq!(s.events.len(), EventKind::ALL.len());
     for e in &s.events {
         assert_eq!(e.scope, e.kind.scope());
         let docs = pages(&w, e.event_id);
@@ -310,9 +313,14 @@ fn every_kind_publishes_its_sources_then_coverage() {
             assert_eq!(doc.published_at, e.occurred_at);
             assert_eq!(doc.template_id, body_template(o.channel, e.kind, o.name));
         }
-        // Then coverage, each outlet once, after its reporting lag.
+        // Then coverage by the event's tier, each outlet once, after its
+        // reporting lag. Kinds without coverage publish sources only.
         let news = &docs[sources.len()..];
-        let (lo, hi) = coverage(e.kind);
+        let (lo, hi) = if e.kind.has_coverage() {
+            e.tier.outlets()
+        } else {
+            (0, 0)
+        };
         assert!(
             (lo..=hi).contains(&news.len()),
             "{:?}: {}",
@@ -336,10 +344,10 @@ fn every_kind_publishes_its_sources_then_coverage() {
         for m in &docs {
             assert_eq!(m.epistemic_label, EpistemicLabel::TruthUnbiased);
             assert_eq!(m.bias_axis, 0.0);
-            assert!(m.html.starts_with("<!DOCTYPE html>"), "{}", m.html);
-            assert!(!m.html.contains("{{") && !m.html.contains("{%"));
-            assert_eq!(m.html.matches("<h1").count(), 1, "one headline");
-            let title = text(after(&m.html, "<title>").split("</title>").next().unwrap());
+            assert!(m.page().starts_with("<!DOCTYPE html>"), "{}", m.page());
+            assert!(!m.page().contains("{{") && !m.page().contains("{%"));
+            assert_eq!(m.page().matches("<h1").count(), 1, "one headline");
+            let title = text(after(m.page(), "<title>").split("</title>").next().unwrap());
             assert!(title.len() > 10, "{title}");
         }
     }
@@ -390,7 +398,7 @@ fn earnings_documents_match_the_filing() {
         .to_string();
 
     // Form 10-Q: exact statements that foot.
-    let q = &official(&docs, "securities_registry").html;
+    let q = official(&docs, "securities_registry").page();
     assert!(q.contains("FORM 10-Q"));
     assert!(q.contains(&f.period_end.long()));
     assert!(q.contains(&prior.period_end.long()));
@@ -424,7 +432,7 @@ fn earnings_documents_match_the_filing() {
     // Press release: exact prose.
     let pr = official(&docs, "investor_relations");
     assert_eq!(pr.channel, MediaChannel::CorporatePR);
-    let pr = &pr.html;
+    let pr = &pr.page();
     assert!(pr.contains(&format!("(Nasdaq: {sym})")));
     assert!(close(
         parse_usd(after(pr, "Revenue of ")),
@@ -450,7 +458,7 @@ fn earnings_documents_match_the_filing() {
         f.cash_reserve,
     ];
     for m in articles(&docs) {
-        let body = article_text(&m.html);
+        let body = article_text(m.page());
         assert!(body.contains(&new.name));
         assert!(body.contains(band_verb(growth)), "{body}");
         assert_figures_honest(&body, &truths);
@@ -479,7 +487,7 @@ fn tax_documents_match_the_new_rate() {
         seats.party_a.min(seats.party_b),
     );
 
-    let law = &official(&docs, "legislative_record").html;
+    let law = official(&docs, "legislative_record").page();
     let struck = after(law, "by striking \"");
     let pct = |t: &str| t[..t.find(" percent").unwrap()].parse::<f64>().unwrap() / 100.0;
     assert!((pct(struck) - old).abs() < 0.0005);
@@ -493,7 +501,7 @@ fn tax_documents_match_the_new_rate() {
     assert!(totals.starts_with(&format!("{hi} {lo}")), "{totals}");
 
     for m in articles(&docs) {
-        let body = article_text(&m.html);
+        let body = article_text(m.page());
         assert!(body.contains(&format!("{:.1}%", new * 100.0)), "{body}");
         assert!(
             body.contains(&format!("{hi}-{lo}")) || body.contains(&format!("{hi} to {lo}")),
@@ -529,7 +537,7 @@ fn contract_documents_match_the_contract() {
         let docs = pages(&w, id);
         let years = c.duration_days / 365;
 
-        let notice = &official(&docs, "procurement_awards").html;
+        let notice = official(&docs, "procurement_awards").page();
         assert!(notice.contains(&corp.name));
         let exact = parse_usd(after(notice, "has been awarded a "));
         assert_eq!(exact, c.dollar_value.round());
@@ -542,7 +550,7 @@ fn contract_documents_match_the_contract() {
         assert!(notice.contains(&format!("({years} year")));
 
         for m in articles(&docs) {
-            let body = article_text(&m.html);
+            let body = article_text(m.page());
             assert!(body.contains(&corp.name));
             assert!(
                 body.contains(&format!("{years}-year")) || body.contains(&format!("{years} year"))
@@ -592,7 +600,7 @@ fn poll_documents_match_the_poll() {
         let s = w.state();
         let p = s.politics.latest_poll.unwrap();
         let docs = pages(&w, id);
-        let top = &official(&docs, "pollster").html;
+        let top = official(&docs, "pollster").page();
         assert_eq!(p.published_at, docs[0].published_at);
         let a = parse_pct(after(top, "<td>Party A candidate</td><td>"));
         let b = parse_pct(after(top, "<td>Party B candidate</td><td>"));
@@ -606,7 +614,7 @@ fn poll_documents_match_the_poll() {
         assert!((0.0219..=0.0347).contains(&(p.margin_of_error / 2.0)));
 
         for m in articles(&docs) {
-            let body = article_text(&m.html);
+            let body = article_text(m.page());
             // Whole-percent shares, each within rounding of the topline.
             let a_int = parse_pct(after(&body, "Party A at "));
             let b_int = parse_pct(after(&body, "Party B at "));
@@ -649,7 +657,7 @@ fn sector_documents_match_demand_and_move_every_member() {
         s.sectors[j].quarterly_demand,
     );
     let docs = pages(&w, id);
-    let release = &official(&docs, "industry_statistics").html;
+    let release = official(&docs, "industry_statistics").page();
     assert!(release.contains(&s.sectors[j].name));
     // Row cells: previous estimate, current estimate, change, percent.
     let cells = text(after(release, "total demand</td>"));
@@ -661,7 +669,7 @@ fn sector_documents_match_demand_and_move_every_member() {
 
     let delta = new / old - 1.0;
     for m in articles(&docs) {
-        let body = article_text(&m.html);
+        let body = article_text(m.page());
         assert!(body.contains(&s.sectors[j].name));
         assert!(
             body.contains(band_verb(delta))
@@ -732,7 +740,7 @@ const HIDDEN: &[&str] = &[
     "corp_id",
 ];
 
-/// Forty events of every kind in a busy world.
+/// Eight events of every kind in a busy world.
 fn busy_world(seed: u64, dir: &std::path::Path) -> World {
     let mut w = world(seed, dir);
     let n = newsroom();
@@ -750,18 +758,18 @@ fn pages_are_neutral_and_leak_no_hidden_state() {
     let dir = tempfile::tempdir().unwrap();
     let w = busy_world(11, dir.path());
     let s = w.state();
-    assert_eq!(s.events.len(), 40);
+    assert_eq!(s.events.len(), 8 * EventKind::ALL.len());
     for m in &s.media {
-        let page = m.html.to_lowercase();
+        let page = m.page().to_lowercase();
         for word in HIDDEN {
-            assert!(!page.contains(word), "{word:?} in {}", m.html);
+            assert!(!page.contains(word), "{word:?} in {}", m.page());
         }
         for c in &s.corps {
-            assert!(!m.html.contains(&format!("{}", c.party_alignment)));
-            assert!(!m.html.contains(&format!("{}", c.net_worth)));
+            assert!(!m.page().contains(&format!("{}", c.party_alignment)));
+            assert!(!m.page().contains(&format!("{}", c.net_worth)));
         }
         if m.channel == MediaChannel::WireJournalism {
-            let body = article_text(&m.html).to_lowercase();
+            let body = article_text(m.page()).to_lowercase();
             for word in LOADED {
                 assert!(!body.contains(word), "{word:?} in {body}");
             }
@@ -835,9 +843,9 @@ fn every_template_and_page_carries_the_canary() {
     let dir = tempfile::tempdir().unwrap();
     let w = busy_world(15, dir.path());
     for m in &w.state().media {
-        assert_eq!(m.html.matches(&canary).count(), 1, "{}", m.html);
-        assert!(m.html.contains(&format!("<!-- {canary} -->")));
-        assert!(!text(&m.html).contains(guid));
+        assert_eq!(m.page().matches(&canary).count(), 1, "{}", m.page());
+        assert!(m.page().contains(&format!("<!-- {canary} -->")));
+        assert!(!text(m.page()).contains(guid));
     }
 }
 
@@ -848,16 +856,16 @@ fn outlet_pages_carry_inert_htmx_placeholders() {
     let mut outlet_pages = 0;
     for m in &w.state().media {
         let gets: Vec<&str> = m
-            .html
+            .page()
             .match_indices("hx-get=\"")
             .map(|(i, _)| {
-                let v = &m.html[i + 8..];
+                let v = &m.page()[i + 8..];
                 &v[..v.find('"').unwrap()]
             })
             .collect();
         if OUTLETS.iter().any(|o| o.slug == m.outlet) {
             outlet_pages += 1;
-            assert!(m.html.contains("htmx") && m.html.contains("<script src="));
+            assert!(m.page().contains("htmx") && m.page().contains("<script src="));
             assert!(
                 gets.len() >= 2,
                 "{} has {} placeholders",
@@ -892,7 +900,7 @@ fn every_page_has_one_url_on_its_authors_host() {
         assert!(m.url.starts_with("https://"), "{}", m.url);
         assert!(seen.insert(m.url.clone()), "duplicate URL {}", m.url);
         assert!(
-            m.html
+            m.page()
                 .contains(&format!("<link rel=\"canonical\" href=\"{}\">", m.url)),
             "canonical of {} is not its URL",
             m.url
@@ -909,15 +917,15 @@ fn every_page_has_one_url_on_its_authors_host() {
                 }
                 "pollster" => {
                     assert!(h.ends_with(".example") && !h.ends_with(".gov.example"));
-                    assert!(m.html.contains(&format!("press@{h}")), "{h}");
+                    assert!(m.page().contains(&format!("press@{h}")), "{h}");
                 }
                 _ => assert!(h.ends_with(".gov.example"), "{} on {h}", m.outlet),
             },
         }
         // Rail links are paths on the outlet's own host, and every news
         // link among them resolves to a published page.
-        for (i, _) in m.html.match_indices("<a href=\"/news/") {
-            let href = &m.html[i + 9..];
+        for (i, _) in m.page().match_indices("<a href=\"/news/") {
+            let href = &m.page()[i + 9..];
             let href = &href[..href.find('"').unwrap()];
             let target = format!("https://{h}{href}");
             assert!(media.iter().any(|o| o.url == target), "{target} is dead");
@@ -953,7 +961,7 @@ fn clutter_links_only_to_earlier_articles_of_the_same_outlet() {
     let w = busy_world(12, dir.path());
     let s = w.state();
     let headline = |m: &MediaItem| {
-        let h = after(&m.html, "<h1");
+        let h = after(m.page(), "<h1");
         text(&h[h.find('>').unwrap() + 1..h.find("</h1>").unwrap()])
     };
     let (mut ads, mut links) = (0, 0);
@@ -962,10 +970,10 @@ fn clutter_links_only_to_earlier_articles_of_the_same_outlet() {
         .iter()
         .filter(|m| m.channel == MediaChannel::WireJournalism)
     {
-        ads += m.html.matches("class=\"ad\"").count();
+        ads += m.page().matches("class=\"ad\"").count();
         // Rail links point at /news/ pages; the article body has none.
-        let chrome = m.html.replace(
-            &m.html[m.html.find("<article").unwrap()..m.html.find("</article>").unwrap()],
+        let chrome = m.page().replace(
+            &m.page()[m.page().find("<article").unwrap()..m.page().find("</article>").unwrap()],
             "",
         );
         for (i, _) in chrome.match_indices("<a href=\"/news/") {
@@ -1037,7 +1045,7 @@ fn documents_appear_publicly_only_once_published() {
     // The pollster's release is out at once; coverage follows its lag.
     let docs = public::documents(&w, at);
     assert_eq!(docs.len(), 1);
-    assert_eq!(docs[0].html, w.state().media[0].html);
+    assert_eq!(docs[0].html, w.state().media[0].page());
     assert_eq!(docs[0].channel, MediaChannel::OfficialFiling);
     let all = public::documents(&w, hours_after(at, 13));
     assert_eq!(all.len(), w.state().media.len());

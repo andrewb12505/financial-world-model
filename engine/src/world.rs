@@ -26,7 +26,7 @@ use crate::calibration::{self, CalibrationQuality, MarketCalibration};
 use crate::clock::{Date, SimTime, TradingCalendar, TradingDay};
 use crate::config::WorldConfig;
 use crate::corp::{CorpState, Filing, FiscalQuarter, ListingStatus, SectorState};
-use crate::events::{EventRecord, MediaItem};
+use crate::events::{EventRecord, MediaChannel, MediaItem};
 use crate::ids::{CorpId, SectorId, TickerId};
 use crate::market::{BARS_PER_SESSION, MarketState, TickerState, scaffold_session_bar};
 use crate::politics::{CongressSeats, GovState, Party, PoliticsState, Poll};
@@ -36,8 +36,8 @@ use rand::RngExt;
 use rand_distr::{Beta, Distribution, Normal};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WorldError {
@@ -79,6 +79,73 @@ pub struct World {
     sector_report: SectorReport,
     config: WorldConfig,
     state: WorldState,
+    /// Index of the first page whose HTML may still be held: every earlier
+    /// page has been released ([`World::release_html`]). Pages are appended
+    /// in event order and wait at most a reporting lag, so the held pages
+    /// are a short tail. Bookkeeping only, not state.
+    first_held: usize,
+    /// Every page URL so far, for unique paths. Bookkeeping only.
+    media_urls: BTreeSet<String>,
+    /// Indices into `media` of each outlet's articles, in push order, for
+    /// page clutter and variant choice. Bookkeeping only.
+    outlet_media: BTreeMap<String, Vec<usize>>,
+    /// Running digests of `events` and `media` for [`World::fingerprint`].
+    /// Bookkeeping only.
+    log_digests: DigestCache,
+}
+
+/// The two log digests behind a lock, so [`World::fingerprint`] can extend
+/// them through `&self` and `World` stays `Sync`.
+#[derive(Debug)]
+struct DigestCache(Mutex<(LogDigest, LogDigest)>);
+
+impl DigestCache {
+    fn new() -> Self {
+        Self(Mutex::new((
+            LogDigest::new(b"fwm/events/v1"),
+            LogDigest::new(b"fwm/media/v1"),
+        )))
+    }
+}
+
+impl Clone for DigestCache {
+    fn clone(&self) -> Self {
+        // A poisoned lock still holds a consistent digest pair: each
+        // extend step updates count and hash together.
+        let inner = self.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        Self(Mutex::new(inner))
+    }
+}
+
+/// A running digest of an append-only list: `d_0 = SHA-256(domain)`, then
+/// `d_n = SHA-256(d_{n−1} || encode(item_n))`. Extending it hashes only the
+/// items added since the last call.
+#[derive(Clone, Debug)]
+pub struct LogDigest {
+    count: usize,
+    hash: [u8; 32],
+}
+
+impl LogDigest {
+    fn new(domain: &[u8]) -> Self {
+        Self {
+            count: 0,
+            hash: Sha256::digest(domain).into(),
+        }
+    }
+
+    /// Absorb `items[count..]` and return `(count, digest)`. The list must
+    /// only ever have grown since the last call.
+    fn extend<T: Serialize>(&mut self, items: &[T]) -> Result<(usize, [u8; 32]), WorldError> {
+        for item in items.get(self.count..).unwrap_or(&[]) {
+            let mut h = Sha256::new();
+            h.update(self.hash);
+            h.update(rmp_serde::to_vec(item)?);
+            self.hash = h.finalize().into();
+            self.count += 1;
+        }
+        Ok((self.count, self.hash))
+    }
 }
 
 /// Diagnostics from sector assignment (not simulation state).
@@ -142,6 +209,10 @@ impl World {
             calendar,
             sector_report,
             config: cfg.clone(),
+            first_held: 0,
+            media_urls: BTreeSet::new(),
+            outlet_media: BTreeMap::new(),
+            log_digests: DigestCache::new(),
             state: WorldState {
                 round: 1,
                 now: day0_close,
@@ -190,6 +261,60 @@ impl World {
         }
     }
 
+    /// Drop the HTML of every page published at or before `as_of`, keeping
+    /// its hash, title and URL. Called once those pages have been released
+    /// (pushed to the exchange), so a long run does not hold every page it
+    /// ever rendered. The fingerprint is unchanged: it covers the hash, not
+    /// the HTML. Returns how many pages were dropped.
+    pub fn release_html(&mut self, as_of: SimTime) -> usize {
+        let media = &mut self.state.media;
+        let mut n = 0;
+        for m in media.iter_mut().skip(self.first_held) {
+            if m.published_at <= as_of && m.html.take().is_some() {
+                n += 1;
+            }
+        }
+        while media.get(self.first_held).is_some_and(|m| m.html.is_none()) {
+            self.first_held += 1;
+        }
+        n
+    }
+
+    /// The pages whose HTML may still be held (see [`World::release_html`]):
+    /// every page before them has been released.
+    pub fn held_media(&self) -> &[MediaItem] {
+        self.state.media.get(self.first_held..).unwrap_or(&[])
+    }
+
+    /// Append a page, keeping the URL and outlet indexes in step. The
+    /// newsroom adds every page through here.
+    pub fn push_media(&mut self, item: MediaItem) {
+        let i = self.state.media.len();
+        self.media_urls.insert(item.url.clone());
+        if item.channel == MediaChannel::WireJournalism {
+            self.outlet_media
+                .entry(item.outlet.clone())
+                .or_default()
+                .push(i);
+        }
+        self.state.media.push(item);
+    }
+
+    /// Whether a page already has `url`.
+    pub fn has_url(&self, url: &str) -> bool {
+        self.media_urls.contains(url)
+    }
+
+    /// An outlet's articles (site slug, e.g. `market_courier`), in the order
+    /// they were added.
+    pub fn outlet_articles(&self, outlet: &str) -> impl Iterator<Item = &MediaItem> {
+        self.outlet_media
+            .get(outlet)
+            .into_iter()
+            .flatten()
+            .filter_map(|&i| self.state.media.get(i))
+    }
+
     /// Mutable access for simulation steps (and tests). Hidden state stays
     /// inside the engine either way; publication goes only through
     /// [`crate::public`].
@@ -226,9 +351,38 @@ impl World {
     /// SHA-256 over the canonical MessagePack encoding of the master seed,
     /// day 0 and the full hidden state. Two worlds with equal fingerprints
     /// are bit-identical; this is what the determinism tests compare.
+    ///
+    /// The two append-only logs, `events` and `media`, enter as running
+    /// digests ([`LogDigest`]): each item is hashed once, when first seen,
+    /// into a chain over every item so far. That commits to exactly the same
+    /// content as encoding the lists whole, but the cost per tick no longer
+    /// grows with the run. (A page's HTML is never encoded; its hash is.)
     pub fn fingerprint(&self) -> Result<[u8; 32], WorldError> {
-        let bytes = rmp_serde::to_vec(&(self.seeds.seed(), self.day0(), &self.state))?;
-        Ok(Sha256::digest(&bytes).into())
+        // Exhaustive on purpose: a new state field must be added here.
+        let WorldState {
+            round,
+            now,
+            market,
+            sectors,
+            corps,
+            politics,
+            gov,
+            events,
+            media,
+            next_event_id,
+            next_media_id,
+            next_contract_id,
+        } = &self.state;
+        let mut logs = self.log_digests.0.lock().unwrap_or_else(|e| e.into_inner());
+        let events = logs.0.extend(events)?;
+        let media = logs.1.extend(media)?;
+        let view = (
+            (self.seeds.seed(), self.day0()),
+            (round, now, market, sectors, corps, politics, gov),
+            (events, media),
+            (next_event_id, next_media_id, next_contract_id),
+        );
+        Ok(Sha256::digest(rmp_serde::to_vec(&view)?).into())
     }
 
     /// [`World::fingerprint`] as lowercase hex.
@@ -472,6 +626,7 @@ fn init_corps(
                 cash_reserve,
                 spin_propensity,
                 next_earnings_day: is_public.then_some(TradingDay(earnings_draw)),
+                earnings_announced: false,
                 last_filing: is_public.then(|| {
                     let income = crate::corp::income(
                         quarterly_revenue,

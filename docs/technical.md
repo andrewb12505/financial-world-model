@@ -58,7 +58,8 @@ The boundary is the observability contract (§4.1: the engine publishes only the
 financial-world-model/
 ├── README.md                 # quickstart, security notes, generated leaderboard
 ├── docs/
-│   └── technical.md          # this document (how it is built)
+│   ├── technical.md          # this document (how it is built)
+│   └── simulation-math.md    # living reference for the engine's equations
 ├── docker-compose.yml        # default stack: engine + exchange + postgres
 ├── config/
 │   ├── world.toml            # world setup: seed, scale, corp band
@@ -121,7 +122,7 @@ financial-world-model/
     2. strict schema: unknown fields rejected, URLs on reserved `.example` hosts only (400);
     3. each `html_sha256`, and that nothing is published after `as_of` (422);
     4. sequence: a repeat of an accepted sequence with an identical body is acknowledged as a duplicate; a different body, a gap, or a reused URL is a conflict (409). A rejected batch changes nothing.
-  - Early variant: the exchange keeps documents in memory, so a restart empties it; persistence comes with the run archive (§9). The engine binary ticks hourly from the day 0 close until the `[run] days` deadline: the 16:00 ET close that many calendar days later (`world.toml`; 365 days from 2026-12-09 ends at the 2027-12-09 close). SIGINT/SIGTERM stop it earlier, honoured between ticks, so a run always ends on a whole tick with a run summary. Each tick emits `[scaffold] events_per_tick` events (scaffolding until the event system weighs whether, when and what fires). After initialization and after each tick it pushes whatever has been published by then (`as_of` = the tick's time), so documents reach the exchange as simulated time reaches them. Then it exits.
+  - Early variant: the exchange keeps documents in memory, so a restart empties it; persistence comes with the run archive (§9). The engine binary ticks hourly from the day 0 close until the `[run] days` deadline: the 16:00 ET close that many calendar days later (`world.toml`; 365 days from 2026-12-09 ends at the 2027-12-09 close). SIGINT/SIGTERM stop it earlier, honoured between ticks, so a run always ends on a whole tick with a run summary. Each tick the event scheduler decides what fires: every public company's earnings report on its 63-session schedule after a dated notice, and random kinds as Poisson draws weighted by ET hour (`[events.*]`; equations in [simulation-math.md](simulation-math.md)). An event's tier (Routine, Notable, Major) sets its news coverage. Pushed pages drop their HTML in the engine, keeping only the hash. After initialization and after each tick it pushes whatever has been published by then (`as_of` = the tick's time), so documents reach the exchange as simulated time reaches them. Then it exits.
 - Whether the agent's orders flow back into the engine and move prices is **open** (§13). It needs an inbound path, which would change §6.
 
 ### 3.2 Access model: what the agent can read, write and know
