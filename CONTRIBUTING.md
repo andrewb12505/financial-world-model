@@ -142,6 +142,11 @@ the harness talks to APIs and reads archives, nothing more.
 
 ### Everyone
 
+The repository ships an `.editorconfig` with shared editor settings (LF line
+endings, indentation per language). JetBrains IDEs and Visual Studio read it
+without setup; VS Code needs the
+[EditorConfig extension](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig).
+
 Personal agent/LLM preferences (if you use one) belong in a gitignored
 `AGENTS.local.md` — copy `AGENTS.local.md.example` to get started. Never edit
 `AGENTS.md` for your own setup.
