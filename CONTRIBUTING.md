@@ -39,7 +39,6 @@ matters.
 | `config/` | Injected run configuration (`world.toml`, `model.toml`) — read-only at runtime |
 | `scorecards/` | Curated benchmark scorecards, one JSON per model |
 | `CHANGELOG.md` | Root stack-release digest + per-part `CHANGELOG.md` files — edited directly |
-| `scripts/` | Repo maintenance tooling (stdlib Python only) |
 | `runs/` | Local run archives — gitignored, never committed |
 
 The authoritative conventions live in **[AGENTS.md](AGENTS.md)** — read it
@@ -67,13 +66,40 @@ locally.
 
 The system runs **only as a Docker Compose stack**; that is the one supported
 way to run it. Native development (building and testing a component outside
-Docker) is done on **Linux or macOS**. Windows is out of scope: some tests
-assume a Unix environment (for example, the engine's publisher tests draw
-random keys from `/dev/urandom`). On Windows, use WSL 2 or the Compose stack.
+Docker) works on **Linux, macOS and Windows**. On Windows, WSL 2 is also an
+option if you prefer a Linux environment.
+
+If you work natively on Windows, two things can trip you up:
+
+- **Line endings.** The repository's `.gitattributes` checks text files out
+  with LF endings on every platform. The engine hashes template and config
+  bytes, so CRLF endings break the golden determinism tests. If you cloned
+  before `.gitattributes` existed, refresh your checkout once (with no
+  uncommitted work): `git rm -r --cached . && git reset --hard`.
+- **`python` opens the Microsoft Store.** Windows ships "app execution
+  aliases" named `python` and `python3` that open the Store instead of
+  running Python. uv does not need them (`uv run python` always works), but
+  if you want a plain `python` command, turn the aliases off. See
+  [Why does running python.exe open the Microsoft Store?](https://learn.microsoft.com/en-us/windows/dev-environment/python#frequently-asked-questions)
+  in the Microsoft documentation. If you install a system Python, match the
+  project's pinned version (3.12).
 
 ### Engine — Rust
 
-Prerequisites: a stable Rust toolchain (`cargo`, `rustfmt`, `clippy`).
+Prerequisites: [rustup](https://rustup.rs). The exact toolchain (with
+`rustfmt` and `clippy`) is pinned in `engine/rust-toolchain.toml`, and
+rustup installs it the first time you run `cargo` in `engine/`.
+
+The dependency checks use two cargo tools that are **not** part of the
+default Rust install. Install them once:
+
+```bash
+cargo install --locked cargo-audit cargo-deny
+```
+
+`cargo audit` checks dependencies for known vulnerabilities. `cargo deny
+check` enforces the license and source policy in `engine/deny.toml`; CI
+runs it on every push.
 
 ```bash
 cd engine && cargo build && cargo test
@@ -101,6 +127,11 @@ supply-chain decision.
 Prerequisites: [uv](https://docs.astral.sh/uv/) (it provisions the pinned
 Python 3.12 itself — no system Python surgery needed).
 
+**uv is the preferred and suggested tool for Python in this project, on
+every platform** (Linux, macOS and Windows). It manages the Python version,
+the virtual environment and the dependencies from the committed `uv.lock`.
+Installation steps are in the [uv documentation](https://docs.astral.sh/uv/).
+
 ```bash
 cd harness && uv sync --frozen && uv run python -m scripts.<name>
 ```
@@ -110,6 +141,11 @@ type hints where practical, and a deliberately minimal dependency surface —
 the harness talks to APIs and reads archives, nothing more.
 
 ### Everyone
+
+The repository ships an `.editorconfig` with shared editor settings (LF line
+endings, indentation per language). JetBrains IDEs and Visual Studio read it
+without setup; VS Code needs the
+[EditorConfig extension](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig).
 
 Personal agent/LLM preferences (if you use one) belong in a gitignored
 `AGENTS.local.md` — copy `AGENTS.local.md.example` to get started. Never edit
@@ -130,28 +166,33 @@ Personal agent/LLM preferences (if you use one) belong in a gitignored
    root `CHANGELOG.md` for repo-level entries — rules in docs/technical.md
    §10.1). Docs-only changes outside `benchmark/`, `.github/**`-only changes,
    and lockfile-only diffs are exempt.
-4. **PR.** Open against `main`, fill the template completely, and complete
-   the **Human verification** section *by hand* (see below). CI gates the PR;
-   a human approves before merge.
+4. **PR.** Open against `main` and fill in the template's Summary. Human
+   verification is optional for now, while the template is redesigned (see
+   below). CI gates the PR; a human approves before merge.
 
 ### Human verification & AI assistance
 
+> **Temporary: human verification is not required.** The PR template's
+> Human verification section is being redesigned, so the template does not
+> include it for now. You may still add a verification note to your PR in
+> your own words, in any form: what you checked, what you ran, and what you
+> caught. Once the redesigned template is in place, human verification will
+> be required again.
+
 AI-assisted contributions are welcome — and must be transparent:
 
-- The PR template's **Human verification** section is the author's personal
-  attestation. **Agents and LLMs must leave it blank**; the human author
-  completes it manually. A PR whose verification section is untouched is not
-  ready for review.
+- Human verification is the author's personal attestation. **Agents and
+  LLMs must not write it**; only the human author may add one, by hand.
 - AI-assisted commits carry a `Co-Authored-By:` trailer, or — where the tool
   emits no such trailer — an explicit "made with AI assistance" note.
 - The author is expected to have **read the entire diff** and verified any
   AI-generated changes before requesting review.
 
 **Golden example:** [PR #6](https://github.com/andrewb12505/financial-world-model/pull/6)
-is the reference standard for what a completed attestation looks like — a
-Summary written in the author's own words, verification claims that name what
-was checked and how, and honest answers a reviewer can interrogate. Model your
-PR on it.
+shows a completed attestation under the previous template — a Summary written
+in the author's own words, verification claims that name what was checked and
+how, and honest answers a reviewer can interrogate. Its fields are retired,
+but the approach still applies to a free-form verification note.
 
 ## Benchmark participation
 

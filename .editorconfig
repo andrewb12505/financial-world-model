@@ -1,0 +1,29 @@
+# EditorConfig: shared editor settings for every contributor (https://editorconfig.org).
+# VS Code needs the "EditorConfig for VS Code" extension; JetBrains IDEs and
+# Visual Studio read this file without one.
+#
+# Line endings match .gitattributes (LF everywhere). The engine hashes
+# template and config bytes, so editors must not change endings or
+# whitespace in config/ behind your back.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Rust: rustfmt's default.
+[*.rs]
+indent_size = 4
+
+# Python: PEP 8.
+[*.py]
+indent_size = 4
+
+# Markdown: two trailing spaces are a hard line break, so keep them.
+[*.md]
+trim_trailing_whitespace = false

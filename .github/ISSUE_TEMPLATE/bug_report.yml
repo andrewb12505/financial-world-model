@@ -1,0 +1,73 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Security vulnerabilities do **not** go here: report them privately (see SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the repository is affected?
+      options:
+        - engine (Rust)
+        - exchange (TypeScript)
+        - harness (Python)
+        - benchmark
+        - config
+        - docs
+        - CI, Docker or repository tooling
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see? Include error messages and log lines.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Commands, config changes and seed. Runs are deterministic, so a seed and config usually reproduce the problem exactly.
+      placeholder: |
+        1. Set `seed = 42` in config/world.toml
+        2. Run `cd engine && cargo test`
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or release
+      description: The commit SHA (`git rev-parse --short HEAD`) or release tag.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Linux
+        - macOS
+        - Windows (native)
+        - Windows (WSL 2)
+        - Docker Compose stack
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Tool versions
+      description: The output of whichever applies, for example `rustc --version`, `node --version`, `uv --version`, `docker compose version`.
+      render: text
