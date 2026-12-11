@@ -1,0 +1,7 @@
+# Check text files out with LF line endings on every platform.
+# The engine hashes template and config bytes, so a CRLF checkout (the Git for
+# Windows default, core.autocrlf=true) changes golden fingerprints.
+* text=auto eol=lf
+
+# Binary data: never convert.
+*.parquet binary
