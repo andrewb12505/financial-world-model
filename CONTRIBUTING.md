@@ -129,6 +129,11 @@ supply-chain decision.
 Prerequisites: [uv](https://docs.astral.sh/uv/) (it provisions the pinned
 Python 3.12 itself — no system Python surgery needed).
 
+**uv is the preferred and suggested tool for Python in this project, on
+every platform** (Linux, macOS and Windows). It manages the Python version,
+the virtual environment and the dependencies from the committed `uv.lock`.
+Installation steps are in the [uv documentation](https://docs.astral.sh/uv/).
+
 ```bash
 cd harness && uv sync --frozen && uv run python -m scripts.<name>
 ```
@@ -158,28 +163,33 @@ Personal agent/LLM preferences (if you use one) belong in a gitignored
    root `CHANGELOG.md` for repo-level entries — rules in docs/technical.md
    §10.1). Docs-only changes outside `benchmark/`, `.github/**`-only changes,
    and lockfile-only diffs are exempt.
-4. **PR.** Open against `main`, fill the template completely, and complete
-   the **Human verification** section *by hand* (see below). CI gates the PR;
-   a human approves before merge.
+4. **PR.** Open against `main` and fill in the template's Summary. Human
+   verification is optional for now, while the template is redesigned (see
+   below). CI gates the PR; a human approves before merge.
 
 ### Human verification & AI assistance
 
+> **Temporary: human verification is not required.** The PR template's
+> Human verification section is being redesigned, so the template does not
+> include it for now. You may still add a verification note to your PR in
+> your own words, in any form: what you checked, what you ran, and what you
+> caught. Once the redesigned template is in place, human verification will
+> be required again.
+
 AI-assisted contributions are welcome — and must be transparent:
 
-- The PR template's **Human verification** section is the author's personal
-  attestation. **Agents and LLMs must leave it blank**; the human author
-  completes it manually. A PR whose verification section is untouched is not
-  ready for review.
+- Human verification is the author's personal attestation. **Agents and
+  LLMs must not write it**; only the human author may add one, by hand.
 - AI-assisted commits carry a `Co-Authored-By:` trailer, or — where the tool
   emits no such trailer — an explicit "made with AI assistance" note.
 - The author is expected to have **read the entire diff** and verified any
   AI-generated changes before requesting review.
 
 **Golden example:** [PR #6](https://github.com/andrewb12505/financial-world-model/pull/6)
-is the reference standard for what a completed attestation looks like — a
-Summary written in the author's own words, verification claims that name what
-was checked and how, and honest answers a reviewer can interrogate. Model your
-PR on it.
+shows a completed attestation under the previous template — a Summary written
+in the author's own words, verification claims that name what was checked and
+how, and honest answers a reviewer can interrogate. Its fields are retired,
+but the approach still applies to a free-form verification note.
 
 ## Benchmark participation
 
