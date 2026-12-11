@@ -39,7 +39,6 @@ matters.
 | `config/` | Injected run configuration (`world.toml`, `model.toml`) — read-only at runtime |
 | `scorecards/` | Curated benchmark scorecards, one JSON per model |
 | `CHANGELOG.md` | Root stack-release digest + per-part `CHANGELOG.md` files — edited directly |
-| `scripts/` | Repo maintenance tooling (stdlib Python only) |
 | `runs/` | Local run archives — gitignored, never committed |
 
 The authoritative conventions live in **[AGENTS.md](AGENTS.md)** — read it
@@ -67,11 +66,10 @@ locally.
 
 The system runs **only as a Docker Compose stack**; that is the one supported
 way to run it. Native development (building and testing a component outside
-Docker) is done on **Linux or macOS**. Windows is out of scope: some tests
-assume a Unix environment (for example, the engine's publisher tests draw
-random keys from `/dev/urandom`). On Windows, use WSL 2 or the Compose stack.
+Docker) works on **Linux, macOS and Windows**. On Windows, WSL 2 is also an
+option if you prefer a Linux environment.
 
-If you still work natively on Windows, two things can trip you up:
+If you work natively on Windows, two things can trip you up:
 
 - **Line endings.** The repository's `.gitattributes` checks text files out
   with LF endings on every platform. The engine hashes template and config

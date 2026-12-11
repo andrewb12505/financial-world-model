@@ -43,7 +43,7 @@ effectiveness, not a service).
   traversal, injection via crafted inputs).
 - **`benchmark/`, `config/`** — config or rubric injection that could alter
   scoring or execution beyond the declared axes.
-- **`scripts/`, CI workflows, Dockerfiles** — supply-chain and
+- **CI workflows, Dockerfiles** — supply-chain and
   workflow-injection issues: untrusted input reaching shell steps, image-build
   tampering, secret exposure in pipelines.
 - **Repo-wide** — committed secrets, broken secret-scanning/push-protection
@@ -79,7 +79,7 @@ discussions about an unpatched vulnerability.
 Please include:
 
 1. **Affected area** — which component(s) of the monorepo the issue lives in
-   (engine, exchange, harness, benchmark/config, scripts/CI/Docker, repo-wide).
+   (engine, exchange, harness, benchmark/config, CI/Docker, repo-wide).
 2. **Version or commit** — the SHA or release you observed it on.
 3. **Reproduction** — steps, config, or seed sufficient to reproduce.
 4. **Impact** — what an attacker gains or what breaks, in your assessment.
