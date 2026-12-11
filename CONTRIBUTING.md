@@ -111,7 +111,7 @@ the golden determinism suite must pass before anything merges.
 
 ### Exchange — TypeScript / Node
 
-Prerequisites: Node 22+, npm (lockfile-pinned via `npm ci`).
+Prerequisites: Node 24+, npm (lockfile-pinned via `npm ci`).
 
 ```bash
 cd exchange && npm ci && npm run build && npm test

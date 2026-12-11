@@ -28,3 +28,7 @@ follows [SemVer](https://semver.org).
 
 - `server.ts` starts both listeners over one store; the old single
   `/healthz` stub moves to the ingestion listener.
+- Node 24 LTS replaces Node 22: the Dockerfile's build and distroless
+  runtime images (re-pinned by digest), CI, `engines` (`>=24`) and
+  `@types/node` (`^24`). Node 24 ships the built-in `node:sqlite` module the
+  exchange's SQLite store will use, with no npm dependency.
