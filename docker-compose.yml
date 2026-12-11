@@ -13,9 +13,11 @@
 #   operator  carries the exchange's admin port, published on the host's
 #             loopback only. The ingestion port (8081) is never published.
 #
-# The engine emits its starter events, advances [run] ticks simulated hours
-# (config/world.toml), pushes documents as their time comes, and exits; the
-# exchange keeps them (in memory, until it restarts).
+# The engine ticks hourly from the day 0 close, emitting [scaffold] events
+# and pushing documents as their time comes, until the [run] days deadline
+# (config/world.toml) or `docker compose stop` (SIGTERM, honoured between
+# ticks); then it logs a run summary and exits. The exchange keeps the
+# documents (in memory, until it restarts).
 
 name: financial-world-model
 

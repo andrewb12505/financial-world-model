@@ -10,6 +10,29 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Added
 
+- Run loop (`run`): `Run` ticks the world until the `[run] days`
+  deadline or a stop flag, whichever comes first. The deadline is counted
+  in calendar days: the 16:00 ET close `days` days after day 0
+  (`run::deadline`; 365 from 2026-12-09 ends at the 2027-12-09 close). The
+  stop flag is checked between ticks, so a run always ends on a whole tick.
+  `TickChain::step_with` runs a tick's work (its events) before
+  fingerprinting, so each tick's events are inside its own state hash.
+- The engine binary installs SIGINT/SIGTERM handlers first thing
+  (`signal-hook`). A stop at any point, including during startup, ends the
+  run cleanly with a `"run complete"` summary (`reason`: `deadline` or
+  `stopped`). Logs: one structured `"tick"` line per tick (UTC and ET time,
+  day since day 0, round, session bar, events emitted and skipped,
+  documents created and released, state and chain hashes), plus
+  `"run started"` and `"run complete"`.
+- Scaffold market step (`market::scaffold_session_bar`, temporary): on
+  every regular-session hour each listing gets a bar copying the open,
+  high, low and close of its last baseline row. Volume is a seeded draw
+  (calibrated daily volume × the slot's U-shaped weight × log-normal noise)
+  on a new `MarketScaffold` RNG domain, so no existing stream shifts. The
+  16:00 bar prints the official close, and `round` moves on at each close.
+- Scaffold events (`[scaffold] events_per_tick`, temporary): the run loop
+  emits that many events at every tick, cycling through every event kind,
+  until the event system weighs whether, when and what fires.
 - Ticks (`tick`): one tick is one simulated hour. `World::advance_tick`
   moves the clock and, for now, carries the rest of the state forward
   unchanged. `TickChain` records each tick's state fingerprint and a hash
@@ -139,6 +162,13 @@ Follows [Keep a Changelog](https://keepachangelog.com) and [SemVer](https://semv
 
 ### Changed
 
+- `[run] ticks` is replaced by `[run] days` (1–3653, default 1), and
+  `[starter] rounds` by `[scaffold] events_per_tick` (0–5). The binary no
+  longer emits starter events at startup; `Newsroom::emit_starter_rounds`
+  stays for the `starter_events` example and tests. `config/world.toml` is
+  0.2.0: `days = 1`, `events_per_tick = 1`.
+- Golden tick-chain head (`tests/ticks.rs`) updated: its 24 ticks now
+  include a scaffold session, so the state changes on session hours.
 - `tera` built with `preserve_order` so rendered documents are identical for
   identical seeds.
 

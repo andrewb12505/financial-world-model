@@ -13,6 +13,10 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- engine: runs tick by tick until a deadline counted in calendar days
+  (`[run] days`) or a stop signal, logging every tick, with scaffold
+  market bars and one scaffold event per tick (`config/world.toml` 0.2.0).
+  `docker compose stop` now ends a run cleanly with a summary.
 - engine: drops the unused `subtle` dependency and updates the
   `prometheus` note to the push-only metrics design (§8).
 - engine: the clock moves. The engine advances `[run] ticks` simulated

@@ -26,6 +26,11 @@ license = "MIT"
 #   thiserror / anyhow         — typed errors in lib, context in main only;
 #                                no unwrap() in runtime paths (AGENTS.md)
 #   tracing / tracing-subscriber — structured JSON logs, tick-scoped (§8)
+#   signal-hook                — SIGINT/SIGTERM set a stop flag; the run loop
+#                                checks it between ticks, so a stop always
+#                                ends on a whole tick with a run summary
+#                                (the engine is PID 1 in its container,
+#                                where unhandled SIGTERM is ignored)
 #   prometheus                 — in-process metrics registry (§8); snapshots
 #                                are pushed to the exchange each tick over
 #                                the outbound channel (no scrape endpoint)
@@ -47,6 +52,7 @@ rmp-serde = "1.3.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.11.3"
+signal-hook = { version = "0.4.6", default-features = false }
 tera = { version = "2.4.0", features = ["preserve_order"] }
 thiserror = "2.0.21"
 toml = "1.2.3"
