@@ -59,7 +59,8 @@ financial-world-model/
 ├── README.md                 # quickstart, security notes, generated leaderboard
 ├── docs/
 │   ├── technical.md          # this document (how it is built)
-│   └── simulation-math.md    # living reference for the engine's equations
+│   ├── simulation-math.md    # living reference for the engine's equations
+│   └── political-content.md  # direction: election window, parties, transcripts, naming/bias rules
 ├── docker-compose.yml        # default stack: engine + exchange + postgres
 ├── config/
 │   ├── world.toml            # world setup: seed, scale, corp band
