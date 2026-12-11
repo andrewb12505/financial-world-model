@@ -1,0 +1,38 @@
+[project]
+name = "financial-world-model-benchmark"
+version = "0.1.0"
+description = "Benchmark: golden prompt and config, hash-verified artifact reading, scoring and scorecards (docs/technical.md §1, §11)"
+license = "MIT"
+requires-python = ">=3.12"
+# No runtime dependencies yet. The scoring method is deferred until the engine
+# is stable (docs/technical.md §11.5); data libraries are added with it, after
+# discussion (AGENTS.md).
+dependencies = []
+
+[dependency-groups]
+# Lint, format and type-check tools; `uv sync` installs them by default.
+dev = [
+    "mypy>=2.4.1",
+    "ruff>=0.17.7",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["scripts"]
+
+# Keep the [tool.ruff] and [tool.mypy] sections in step with harness/pyproject.toml.
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade,
+# SIM simplify, RUF ruff-specific.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true

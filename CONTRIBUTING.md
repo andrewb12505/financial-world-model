@@ -136,9 +136,19 @@ Installation steps are in the [uv documentation](https://docs.astral.sh/uv/).
 cd harness && uv sync --frozen && uv run python -m scripts.<name>
 ```
 
+The benchmark (`benchmark/`) is a separate uv project with the same layout
+and commands. `uv sync` also installs the dev tools: [Ruff](https://docs.astral.sh/ruff/)
+for linting and formatting, and [mypy](https://mypy.readthedocs.io/) for type
+checking. Run them before you commit, the same way CI does:
+
+```bash
+uv run ruff format && uv run ruff check && uv run mypy scripts
+```
+
 Conventions that matter most here: small focused scripts over frameworks,
-type hints where practical, and a deliberately minimal dependency surface —
-the harness talks to APIs and reads archives, nothing more.
+type hints on all code (mypy runs in strict mode), and a deliberately minimal
+dependency surface — the harness talks to APIs and reads archives, nothing
+more.
 
 ### Everyone
 
@@ -160,7 +170,7 @@ Personal agent/LLM preferences (if you use one) belong in a gitignored
    is in AGENTS.md §Commands):
    - engine: `cargo fmt && cargo clippy -- -D warnings && cargo test`
    - exchange: `npm ci && npm run lint && npm run build && npm test`
-   - harness: `uv sync --frozen` then `uv run python -m scripts.<name>`
+   - harness and benchmark: `uv sync --frozen && uv run ruff format --check && uv run ruff check && uv run mypy scripts`
 3. **Changelog.** Every user-facing change updates the relevant part's
    `CHANGELOG.md` directly under `[Unreleased]` (Keep-a-Changelog sections;
    root `CHANGELOG.md` for repo-level entries — rules in docs/technical.md

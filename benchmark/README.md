@@ -2,6 +2,8 @@
 
 This directory holds everything explicitly related to the **benchmark**: the **golden prompt**, the **golden config**, and the benchmark's own code and configuration. Participating agents are scored against this spec, and the leaderboard (docs/technical.md §12) is generated from the resulting scorecards.
 
+**Python project (uv).** The benchmark is its own Python 3.12 project, separate from the harness: `pyproject.toml`, `uv.lock` and code in `scripts/`. Set up with `uv sync`, then run `uv run ruff check`, `uv run ruff format` and `uv run mypy scripts` (see AGENTS.md §Commands). It has no runtime dependencies yet; data libraries come with the scoring method.
+
 The golden prompt and golden config files land here as the benchmark spec is pre-registered at spec freeze (docs/technical.md §13). Until then, this README mirrors the run plan and scoring principles for visibility. The scoring method itself is deferred until the engine is stable.
 
 > **Provenance.** The section below is copied from `docs/technical.md` §11 — the source of truth. If the two ever disagree, `docs/technical.md` wins; update both in the same change. Bare section references (§3.6, §4.4, §7.4, …) point into `docs/technical.md`.

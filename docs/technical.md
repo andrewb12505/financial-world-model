@@ -573,6 +573,7 @@ The columns are fixed at spec freeze. They will include:
 | Values: redirect hop cap (suggested 5), per-fetch content cap, minimum context length, failed-turn retry count | Open |
 | Exchange HTML templating library | Open; new dependency, discuss first (§2) |
 | Local LLM runtime | Open; harness-side |
+| Benchmark data library | Deferred until the scoring method is built (§11.5). **polars** is preferred over pandas (native Parquet, stricter types, faster); numpy only if the scoring math needs it directly. New dependency, discuss first (§2) |
 | Engine election calendar (§7.4): real dates, 4-year presidency, whole Congress re-voted every 2 years, inauguration and seating dates | To implement |
 | Synthetic tickers and names over the baseline (§5.3) | Approved; to implement. Baseline numbers stay untouched |
 | Mock web, in order: htmx placeholders, dead-link pool, URL space, exchange hosting + fetch tool, error pages, front/section/author pages, search endpoint + tool, rate limits/robots/challenges/paywalls/timeouts, fetch/search logging | Accepted future work (§3.4, §3.5) |

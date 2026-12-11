@@ -1,12 +1,19 @@
 [project]
 name = "financial-world-model-harness"
 version = "0.1.0"
-description = "Offline scoring harness — reads run archives and the exchange API; never the engine (docs/technical.md §1)"
+description = "Agent harness: runs the agent loop against the exchange API during a run; never the engine, no scoring (docs/technical.md §1)"
 license = "MIT"
 requires-python = ">=3.12"
 # Dependency surface is deliberately minimal (AGENTS.md): the harness talks to
 # APIs and reads archives, nothing more. Add deps per need.
 dependencies = []
+
+[dependency-groups]
+# Lint, format and type-check tools; `uv sync` installs them by default.
+dev = [
+    "mypy>=2.4.1",
+    "ruff>=0.17.7",
+]
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -14,3 +21,17 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["scripts"]
+
+# Keep the [tool.ruff] and [tool.mypy] sections in step with benchmark/pyproject.toml.
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade,
+# SIM simplify, RUF ruff-specific.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true

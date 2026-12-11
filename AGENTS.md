@@ -58,9 +58,15 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 | `npm run lint` | ESLint — CI enforces |
 | `npm audit` | dependency vulnerability audit |
 
-### Harness (Python) — run from `harness/`
+### Harness and benchmark (Python) — run from `harness/` or `benchmark/`
 
-- Use **uv**: `uv sync` (creates `.venv` + installs from the committed `uv.lock`); run scripts with `uv run python -m scripts.<name>`. Python is pinned in `harness/.python-version` (3.12, matching `requires-python` and CI). Keep dependencies minimal — the harness talks to APIs and reads archives, nothing more; `uv.lock` is committed for reproducible installs.
+- Use **uv**: `uv sync` (creates `.venv` + installs from the committed `uv.lock`, dev tools included); run scripts with `uv run python -m scripts.<name>`. Python is pinned in each project's `.python-version` (3.12, matching `requires-python` and CI). Keep dependencies minimal — the harness talks to APIs and reads archives, nothing more; `uv.lock` is committed for reproducible installs.
+
+| Command | Purpose |
+|---|---|
+| `uv run ruff check` | lint — CI enforces (`--fix` applies safe fixes) |
+| `uv run ruff format` | formatting — run before every commit; CI runs `--check` |
+| `uv run mypy scripts` | type check, strict mode — CI enforces |
 
 ### Docker
 
@@ -95,8 +101,9 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
   # exchange
   cd exchange && npm ci && npm run lint && npm run build && npm test && npm audit
 
-  # harness — deps minimal by design; uv manages venv + lockfile
-  cd harness && uv sync --frozen   # plain `uv sync` after intentional dep changes
+  # harness / benchmark — deps minimal by design; uv manages venv + lockfile
+  cd harness && uv sync --frozen   # plain `uv sync` after intentional dep changes (same in benchmark/)
+  uv run ruff format && uv run ruff check && uv run mypy scripts
   uv run python -m scripts.<name>   # scripts run as modules
   ```
 - **Feature branch → PR → merge** (one concern per branch; `main` merges only after human approval):
@@ -133,7 +140,9 @@ Guidance for everyone working in this monorepo, human or AI agent. Read alongsid
 - Never log secrets or tokens; error responses must not leak internal state (the observability contract, docs/technical.md §4.1, applies to error paths too).
 
 **Python (harness, benchmark)**
-- Type hints where practical; small focused scripts over frameworks.
+- Type hints on all code: mypy runs in strict mode, so unannotated functions fail CI. Typed structures (dataclasses, `TypedDict`) describe schemas.
+- Ruff lints and formats; its config lives in each project's `pyproject.toml` (keep the two in step).
+- Small focused scripts over frameworks.
 
 **General**
 - The observability contract (docs/technical.md §4.1) is inviolate in code: the engine publishes only whitelisted artifacts; ingestion rejects unknown fields.
