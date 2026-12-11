@@ -121,7 +121,7 @@ financial-world-model/
     2. strict schema: unknown fields rejected, URLs on reserved `.example` hosts only (400);
     3. each `html_sha256`, and that nothing is published after `as_of` (422);
     4. sequence: a repeat of an accepted sequence with an identical body is acknowledged as a duplicate; a different body, a gap, or a reused URL is a conflict (409). A rejected batch changes nothing.
-  - Early variant: the exchange keeps documents in memory, so a restart empties it; persistence comes with the run archive (§9). Until the simulation loop exists, the engine binary emits `[starter] rounds` of starter events at startup (`world.toml`), pushes them and exits.
+  - Early variant: the exchange keeps documents in memory, so a restart empties it; persistence comes with the run archive (§9). The engine binary emits `[starter] rounds` of starter events at startup (`world.toml`; scaffolding until events come from the simulation itself), then advances `[run] ticks` ticks. After initialization and after each tick it pushes whatever has been published by then (`as_of` = the tick's time), so documents reach the exchange as simulated time reaches them. Then it exits.
 - Whether the agent's orders flow back into the engine and move prices is **open** (§13). It needs an inbound path, which would change §6.
 
 ### 3.2 Access model: what the agent can read, write and know
@@ -373,6 +373,7 @@ This is a private simulator, but security is first-class: process parity with re
 - Every noise decision (which link is dead, which fetch is challenged) is seeded from the seed plus stable inputs such as URL, sim hour and attempt.
 - Rate-limit and budget counters depend only on the agent's own calls, so replays match.
 - **Golden determinism suite** (`engine/tests/`): the same seed + config gives byte-identical outputs, checked by hash on every commit.
+- **Ticks and the tick chain** (`engine::tick`): one tick is one simulated hour. Tick 0 is the initialized world. For now a tick only moves the clock and carries the rest of the state forward unchanged; simulation steps slot into `World::advance_tick` as they are built. Each tick records the state fingerprint and a chain hash, `chain_0 = SHA-256("fwm/tick-chain/v1" ‖ state_0)` and `chain_t = SHA-256(chain_{t−1} ‖ state_t)`. Equal chain heads mean two runs passed through the same states in the same order, without storing every state; any tick can be rebuilt by replay and checked against its recorded fingerprint.
 
 ### 7.2 Soak and run ladder
 

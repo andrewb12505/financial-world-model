@@ -73,3 +73,9 @@ workload_ratio_sd = 0.02
 # until the simulation loop exists, this is how a run produces documents.
 [starter]
 rounds = 2
+
+# How long the engine runs: ticks of one simulated hour each, after
+# initialization. 40 ticks carries the starter documents (spread over about
+# 38 hours) all the way to the exchange.
+[run]
+ticks = 40

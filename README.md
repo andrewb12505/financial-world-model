@@ -82,8 +82,9 @@ openssl rand -hex 32 > secrets/publish_key     # batch signing key (>= 32 bytes)
 docker compose up --build
 ```
 
-`secrets/` is gitignored. The engine emits its starter events, pushes them to
-the exchange and exits; open the operator admin page at
+`secrets/` is gitignored. The engine emits its starter events, advances the
+configured ticks (simulated hours), pushes each document to the exchange as
+its publication time is reached, and exits; open the operator admin page at
 <http://127.0.0.1:8080/> to list and view every published document. The
 admin page is for operators only and is never exposed to agents.
 

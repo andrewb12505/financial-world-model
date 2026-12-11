@@ -13,7 +13,8 @@
 #   operator  carries the exchange's admin port, published on the host's
 #             loopback only. The ingestion port (8081) is never published.
 #
-# The engine runs its starter events, pushes the documents and exits; the
+# The engine emits its starter events, advances [run] ticks simulated hours
+# (config/world.toml), pushes documents as their time comes, and exits; the
 # exchange keeps them (in memory, until it restarts).
 
 name: financial-world-model

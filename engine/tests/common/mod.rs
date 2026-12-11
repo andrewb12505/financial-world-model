@@ -195,6 +195,7 @@ pub fn config(seed: u64, dir: &Path) -> WorldConfig {
         private: Default::default(),
         corporate: Default::default(),
         starter: Default::default(),
+        run: Default::default(),
         politics: Default::default(),
         government: Default::default(),
     }

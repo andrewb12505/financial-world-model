@@ -1,7 +1,9 @@
 //! Engine entry point: load config and baseline, initialize the world, emit
 //! the configured starter events (`[starter]` in `world.toml`; scaffolding
-//! until the simulation loop exists), push everything published to the
-//! exchange, and report a run summary.
+//! until events come from the simulation itself), then advance
+//! `[run] ticks` simulated hours (see [`engine::tick`]). After initializing
+//! and after every tick, the engine pushes to the exchange whatever has been
+//! published by then.
 //!
 //! Publishing is on when `FWM_EXCHANGE_INGEST_URL` is set (see
 //! [`engine::publish`]).
@@ -14,6 +16,7 @@ use engine::baseline::Baseline;
 use engine::config::WorldConfig;
 use engine::newsroom::Newsroom;
 use engine::publish::{Publisher, PublisherConfig};
+use engine::tick::TickChain;
 use engine::world::{World, calibration_summary};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -91,23 +94,53 @@ fn main() -> Result<()> {
         elapsed_ms = started.elapsed().as_millis() as u64,
         "world initialized"
     );
-    if let Some(mut publisher) = publisher {
-        // Everything emitted so far, including coverage published after
-        // `now` (outlets lag the event).
-        let as_of = state
-            .media
-            .iter()
-            .map(|m| m.published_at)
-            .max()
-            .unwrap_or(state.now);
-        let sent = publisher
-            .publish(&world, as_of)
-            .context("publishing to the exchange")?;
-        info!(
-            documents = sent,
-            batch = publisher.acknowledged(),
-            "published"
-        );
+
+    let mut publisher = publisher;
+    let mut chain = TickChain::start(&world).context("recording tick 0")?;
+    let mut published = release(publisher.as_mut(), &world, 0)?;
+    let head = chain.head();
+    info!(tick = head.tick, at = %head.at, published, chain = %head.chain_hex(), "tick");
+
+    let started = Instant::now();
+    for _ in 0..cfg.run.ticks {
+        let record = chain.step(&mut world).context("advancing a tick")?;
+        let sent = release(publisher.as_mut(), &world, published)?;
+        published += sent;
+        info!(tick = record.tick, at = %record.at, published = sent, chain = %record.chain_hex(), "tick");
     }
+
+    let head = chain.head();
+    let state = world.state();
+    info!(
+        ticks = head.tick,
+        now = %state.now,
+        documents = state.media.len(),
+        published,
+        unpublished = state.media.len() - published,
+        batches = publisher.as_ref().map(Publisher::acknowledged),
+        state = %head.state_hex(),
+        chain = %head.chain_hex(),
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        "run complete"
+    );
     Ok(())
+}
+
+/// Release what has been published as of the world's present: push it to
+/// the exchange when publishing is on. Returns how many documents became
+/// due since `released` were.
+fn release(publisher: Option<&mut Publisher>, world: &World, released: usize) -> Result<usize> {
+    let now = world.state().now;
+    match publisher {
+        Some(p) => p.publish(world, now).context("publishing to the exchange"),
+        None => {
+            let due = world
+                .state()
+                .media
+                .iter()
+                .filter(|m| m.published_at <= now)
+                .count();
+            Ok(due - released)
+        }
+    }
 }

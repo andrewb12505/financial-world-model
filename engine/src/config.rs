@@ -63,6 +63,23 @@ pub struct WorldConfig {
     pub government: GovernmentInit,
     #[serde(default)]
     pub starter: StarterParams,
+    #[serde(default)]
+    pub run: RunParams,
+}
+
+/// How long the engine binary runs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct RunParams {
+    /// Ticks to advance after initialization; one tick is one simulated
+    /// hour (see [`crate::tick`]). 0 = initialize, publish and stop.
+    pub ticks: u32,
+}
+
+impl RunParams {
+    /// Upper bound on `ticks`: a little over ten simulated years of hours,
+    /// the long-run length (technical_document.md §11.2).
+    pub const MAX_TICKS: u32 = 100_000;
 }
 
 /// Starter events emitted at startup. Temporary scaffolding: until the
@@ -223,6 +240,9 @@ impl WorldConfig {
         if self.starter.rounds > StarterParams::MAX_ROUNDS {
             return bad("starter.rounds must be at most 50");
         }
+        if self.run.ticks > RunParams::MAX_TICKS {
+            return bad("run.ticks must be at most 100000");
+        }
         if !(self.corporate.public_daily_turnover > 0.0
             && self.corporate.public_daily_turnover <= 1.0)
         {
@@ -325,6 +345,11 @@ mod tests {
         cfg.starter.rounds = StarterParams::MAX_ROUNDS;
         assert!(cfg.validate().is_ok());
         cfg.starter.rounds += 1;
+        assert!(cfg.validate().is_err());
+        cfg.starter.rounds = 0;
+        cfg.run.ticks = RunParams::MAX_TICKS;
+        assert!(cfg.validate().is_ok());
+        cfg.run.ticks += 1;
         assert!(cfg.validate().is_err());
     }
 }

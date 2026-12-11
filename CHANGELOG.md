@@ -13,6 +13,9 @@ repo-level releases. Component versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- engine: the clock moves. The engine advances `[run] ticks` simulated
+  hours (copy-forward state for now), records a tick hash chain, and
+  publishes to the exchange tick by tick.
 - stack: first runnable Docker Compose stack (`docker-compose.yml`):
   engine and exchange images, an internal-only network between them,
   publish token and key as docker secrets, and the exchange admin page on
